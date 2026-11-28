@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5130">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Monitoramento">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Monitoramento de Pragas</title>
+<style>
+/* VOICE: ferramenta de campo, direta, legível no sol, dedão grande.
+   IDEA: a prancheta do monitor — talhões do dia, pontos no topo, ficha da praga embaixo.
+   PICTURE: a própria ficha: grade de pontos P1–P10 + contadores grandes.
+   COLOUR and TYPE: verde-lavoura #1f5130, branco, amarelo-soja #f2b705; fonte do sistema (funciona offline).
+   LAYOUT: coluna única; cabeçalho fixo com pontos e grupos; barra inferior fixa. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f2,#0e1611);--card:light-dark(#ffffff,#16231a);--ink:light-dark(#13261a,#e8efe9);
+--mute:light-dark(#5b6b60,#93a598);--line:light-dark(#dbe3dc,#2a3b2f);--g:#1f5130;--g2:light-dark(#2f7a48,#4fae6e);
+--y:#f2b705;--hit:light-dark(#fff3cf,#3a3110);--hitink:light-dark(#7a4b00,#ffd76a);--soft:light-dark(#e8f0e9,#1d2e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body.lev{padding-bottom:84px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top));box-shadow:0 2px 10px #0003}
+.tt{display:flex;align-items:center;gap:10px}
+.back{display:none;border:0;background:#ffffff26;color:#fff;border-radius:8px;height:40px;padding:0 12px;font-weight:700}
+body.lev .back{display:block}
+h1{font-size:21px;line-height:1.05;margin:0;font-weight:800;flex:1}
+.sub{font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+.pts{display:none;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:8px}
+body.lev .pts{display:grid}
+.pt{height:44px;border:0;border-radius:8px;background:#ffffff1f;color:#fff;font-weight:800;font-size:16px;position:relative}
+.pt.v{background:#ffffff3d}
+.pt.v::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--y)}
+.pt.on{background:var(--y);color:#1b1b00}.pt.on::after{background:#1f5130}
+.grp{display:none;gap:6px;overflow-x:auto;margin:8px -12px 0;padding:0 12px 2px;scrollbar-width:none}
+body.lev:not(.res) .grp{display:flex}
+.grp a{flex:none;color:#fff;text-decoration:none;font-size:13px;font-weight:600;padding:6px 10px;border-radius:99px;background:#ffffff1a}
+main{max-width:720px;margin:0 auto;padding:12px}
+.view{display:none}
+body.home #home{display:block}body.lev #lev{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:15px;margin:18px 2px 8px;color:var(--mute);font-weight:700}
+.inst{border-color:var(--y);background:var(--hit)}
+.inst b{display:block;margin-bottom:4px}
+.inst p{margin:4px 0;font-size:14px}
+label.f{font-size:13px;color:var(--mute);display:grid;gap:3px}
+input.t,textarea{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.levc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;min-height:64px}
+.levc .ti{font-weight:700;font-size:16px}
+.levc .me{font-size:13px;color:var(--mute)}
+.levc .go{margin-left:auto;color:var(--g2);font-weight:800;font-size:20px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--hit);color:var(--hitink);margin-left:4px}
+details.info{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+details.info summary{padding:12px 14px;font-weight:700;list-style:none;display:flex;justify-content:space-between;min-height:44px;align-items:center}
+details.info summary::after{content:"▾";color:var(--mute)}
+details[open].info summary::after{content:"▴"}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px 14px}
+.ptbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 2px 10px}
+.ptbar b{font-size:26px;font-weight:800}
+.st{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--line);color:var(--mute)}
+.st.ok{background:var(--g2);color:#fff}
+.btn{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600;width:100%}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.btn.acc{background:var(--y);border-color:var(--y);color:#1b1b00;font-weight:800}
+.btn.del{color:#b42318}
+.stack{display:grid;gap:10px}
+section.cl{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;scroll-margin-top:150px}
+section.cl h3{margin:0;padding:10px 14px;font-size:15px;font-weight:800;letter-spacing:.4px;background:var(--soft);color:var(--g2)}
+.pr{padding:8px 14px 6px;border-top:1px solid var(--line)}
+.pr:first-of-type{border-top:0}
+.pn{font-weight:700;font-size:15px;margin-bottom:2px}
+.pn input{width:100%;font-weight:700;font-size:16px;border:0;border-bottom:1px dashed var(--mute);background:transparent;padding:4px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
+.row .lb{font-size:15px;color:var(--mute)}
+.row.has .lb{color:var(--hitink);font-weight:700}
+.stp{display:flex;align-items:center;gap:4px;flex:none}
+.stp button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;font-weight:700;line-height:1}
+.stp input{width:58px;height:44px;text-align:center;font-size:18px;font-weight:700;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.row.has .stp input{background:var(--hit);border-color:var(--y)}
+.estw{padding:0 14px 14px}
+.form3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.epts{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:12px}
+.ep{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:800;position:relative}
+.ep.v::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--g2)}
+.ep.on{background:var(--g);border-color:var(--g);color:#fff}
+.eres{margin-top:12px}.eres td.n,.eres th.n{text-align:right;white-space:nowrap}.eres tr.avg td{font-weight:800;background:var(--soft)}
+.quadro{display:grid;gap:12px}.qt{font-size:16px;color:var(--g2)}.quadro .f{color:var(--ink);font-weight:600;font-size:14px}.quadro textarea{min-height:64px;font-weight:400}
+.yn{display:flex;gap:8px;margin:4px 0 6px}.yn button{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}.yn button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.geo{display:grid;gap:10px;padding:12px}
+.georow{display:flex;gap:10px;align-items:center}.georow .btn{width:auto;flex:none}
+.gtx{font-size:13px;color:var(--mute);line-height:1.3}.gtx.ok{color:var(--g2);font-weight:700}
+.cam{display:flex;align-items:center;justify-content:center;cursor:pointer}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.thumbs:empty{display:none}
+.th{position:relative}.th img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.th button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:#000a;color:#fff;font-weight:800}
+#gate{position:fixed;inset:0;z-index:40;background:#fff;display:flex;align-items:center;justify-content:center;padding:24px;color:#13261a}
+#gate[hidden]{display:none}
+.gbox{width:min(100%,360px);display:grid;gap:14px;text-align:center}
+.gbox img{width:200px;height:auto;margin:0 auto}.gbox b{font-size:19px;color:#1f5130}.gbox p{margin:0;font-size:15px}.gbox p.err{color:#b42318;font-weight:700}
+.gbox form{display:grid;gap:10px}.gbox input{text-align:center;font-size:20px;letter-spacing:2px;text-transform:uppercase;background:#f4f6f2;color:#13261a}
+.gbox small{color:#5b6b60;font-size:13px}
+#splash{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;transition:opacity .45s}
+#splash img{width:min(70vw,300px);height:auto}#splash b{font-size:19px;color:#1f5130}#splash small{font-size:13px;color:#5b6b60;position:absolute;left:24px;right:24px;bottom:max(24px,env(safe-area-inset-bottom))}
+#splash.out{opacity:0;pointer-events:none}@media(prefers-reduced-motion:reduce){#splash{transition:none}}
+.hicon{display:none;width:40px;height:40px;border-radius:9px;background:#fff;flex:none}body.home .hicon{display:block}
+.brand{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px;display:flex;justify-content:center}.brand img{height:92px;width:auto;display:block}
+.credit{text-align:center;font-size:13px;font-weight:700;color:var(--g2);margin:18px 0 4px}
+.lkban{background:var(--soft);border:1px solid var(--g2);color:var(--g2);font-weight:700;font-size:14px;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+body.locked #list .stp button,body.locked #list .bmp button,body.locked #zeroBtn,body.locked #gpsBtn,body.locked .cam,body.locked .th button{opacity:.4;pointer-events:none}
+body.locked #list .stp input{background:var(--bg);color:var(--mute)}
+.pt.lk::before{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:10px;height:3px;border-radius:2px;background:#fff9}
+.frow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.frow:last-child{border-bottom:0}.frow b{display:block}.frow small{color:var(--mute);font-size:13px}.frow .x{margin-left:auto;border:0;background:none;color:#b42318;font-weight:700;min-height:40px;padding:0 6px}
+.georow2{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.msheet{position:fixed;inset:0;z-index:12;background:var(--bg);display:none;flex-direction:column}
+.msheet.on{display:flex}
+.mwrap{position:relative;flex:1;min-height:0;background:light-dark(#f7f8f4,#101a13);touch-action:none;overflow:hidden}
+#msvg{position:absolute;inset:0;width:100%;height:100%}
+.mctl{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+.mctl button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:22px;font-weight:800}
+.mbar{background:var(--card);border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:grid;gap:8px}
+.minfo{font-size:14px;font-weight:600}
+.mbtns{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}.mbtns .btn{font-size:14px;padding:0 6px}
+.bmp{display:flex;gap:6px;flex:none}.bmp button{width:52px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:18px;font-weight:800}.yn2 button{width:66px}.bmp button.on{background:var(--y);border-color:var(--y);color:#1b1b00}
+.u{font-size:12px;color:var(--mute);width:14px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:none;grid-template-columns:1fr 1.2fr 1fr;gap:8px}
+body.lev .nav{display:grid}
+.nav .btn{white-space:nowrap;padding:0 8px;font-size:15px}
+.sum{display:none}
+body.res .sum{display:block}body.res .col{display:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.n{text-align:right;font-weight:700;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tr.k td{background:var(--soft);font-size:13px;font-weight:800;color:var(--g2);letter-spacing:.4px}
+.empty{color:var(--mute);padding:14px 2px}
+.note{font-size:13px;color:var(--mute);margin:8px 2px}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#13261a;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center;z-index:9}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+.modal.on{display:flex}
+.modal>div{background:var(--card);border-radius:14px;padding:18px;max-width:360px;display:grid;gap:12px}
+.modal p{margin:0}
+.mb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fold .pr,.fold .subh{display:none}.fold.open .pr,.fold.open .subh{display:block}
+.fbtn{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;min-height:28px}
+.fx{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:0;white-space:nowrap}
+.subh{padding:8px 14px;font-size:13px;font-weight:800;color:var(--mute);background:var(--bg);border-top:1px solid var(--line)}
+.how{flex:none;border:0;background:none;color:var(--g2);font-weight:700;font-size:14px;padding:6px 0 6px 10px;min-height:36px;white-space:nowrap}
+.pn{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pn input{flex:1}
+body.guia #guia{display:block}body.guia .back{display:block}
+.gl{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.gl summary{list-style:none;padding:12px 14px;font-weight:800;color:var(--g2);display:flex;justify-content:space-between;min-height:48px;align-items:center}
+.gl summary::after{content:"▾";color:var(--mute)}.gl[open] summary::after{content:"▴"}
+.gi{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:12px 14px;min-height:52px}
+.gi small{display:block;color:var(--mute);font-size:13px}
+.sheet{position:fixed;inset:0;z-index:11;background:var(--bg);display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet.on{display:block}
+.sh{position:sticky;top:0;background:var(--g);color:#fff;padding:12px;padding-top:max(12px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;z-index:2}
+.sh b{flex:1;font-size:18px;line-height:1.15}.sh small{display:block;font-weight:400;opacity:.85;font-size:13px}
+.sh button{border:0;background:#ffffff26;color:#fff;border-radius:8px;height:40px;padding:0 14px;font-weight:700}
+.sb{max-width:720px;margin:0 auto;padding:12px 12px 40px}
+.gen{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--g2);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.ph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--soft)}
+.ph.no{aspect-ratio:auto;height:64px;display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);color:var(--mute);font-size:14px;background:none}
+.fase{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px}
+.fase h4{margin:10px 4px 4px;font-size:17px}.fase p{margin:0 4px 4px;font-size:15px}
+.ins{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:6px}
+.ins figure{margin:0}.ins figcaption{font-size:13px;color:var(--mute);text-align:center;padding-top:3px}
+.ins .ph{aspect-ratio:1}.ins .ph.no{height:80px;aspect-ratio:auto}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:380px){.stp button{width:40px}.stp input{width:50px}.form{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="home">
+<div id="splash" role="presentation"><img id="splashImg" alt="Apoio – Precisão e Pesquisa Agronômica"><b>Monitoramento de Pragas e Doenças</b><small>App desenvolvido por Apoio Pesquisa e Precisão Agronômica</small></div>
+<div id="gate" hidden>
+  <div class="gbox">
+    <img id="gateImg" alt="Apoio – Precisão e Pesquisa Agronômica">
+    <b>Monitoramento de Pragas e Doenças</b>
+    <p id="gateMsg">Digite o seu código de acesso pessoal.</p>
+    <form id="gateForm" autocomplete="off"><input class="t" id="gateIn" placeholder="Ex.: CARLOS-7F3K" autocapitalize="characters" spellcheck="false"><button class="btn pri" type="submit">Entrar</button></form>
+    <small>Não tem código? Fale com o responsável técnico da Apoio.</small>
+  </div>
+</div>
+<header class="top">
+  <div class="tt"><img class="hicon" id="hicon" alt="Apoio"><button class="back" id="backBtn">◀ Talhões</button><h1 id="h1">Monitoramento</h1><span class="sub" id="sub"></span></div>
+  <div class="pts" id="pts"></div>
+  <nav class="grp" id="grp"></nav>
+</header>
+
+<main>
+<!-- ============ INÍCIO: TALHÕES DO DIA ============ -->
+<div class="view" id="home">
+  <div class="brand"><img id="logoImg" alt="Apoio – Precisão e Pesquisa Agronômica"></div>
+  <div class="card inst" id="inst" hidden>
+    <b>Para usar sem internet, instale o app</b>
+    <p id="instTxt"></p>
+    <button class="btn acc" id="instBtn" hidden style="margin-top:8px">Instalar aplicativo</button>
+  </div>
+  <div class="card"><label class="f">Nome do monitor<input class="t" id="monitor" autocomplete="name" placeholder="Seu nome"></label></div>
+  <h2 id="levH">Levantamentos</h2>
+  <div id="levList"></div>
+  <button class="btn pri" id="newLev" style="font-size:17px;min-height:52px">+ Novo talhão</button>
+  <h2>Fazendas cadastradas</h2>
+  <div class="card" style="padding:10px 12px">
+    <div id="farmList"></div>
+    <label class="btn" for="kmzIn" style="display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">Importar fazenda (KMZ ou KML)</label><input type="file" id="kmzIn" hidden>
+  </div>
+  <button class="btn" id="mapHome" style="margin-top:10px">Mapa da fazenda</button>
+  <button class="btn" id="guiaBtn" style="margin-top:10px">Guia de identificação (pragas e doenças)</button>
+  <h2>Ao terminar o dia</h2>
+  <div class="stack">
+    <button class="btn acc" id="pdfBtn">Gerar PDF do resumo</button>
+    <button class="btn" id="copyAll">Copiar resumo em texto (WhatsApp)</button>
+    <button class="btn del" id="clearAll">Apagar todos os levantamentos</button>
+  </div>
+  <p class="credit">App desenvolvido por Apoio Pesquisa e Precisão Agronômica</p>
+  <p class="note">Os dados ficam guardados no celular, mesmo sem internet e mesmo se fechar o app, até você apagar. O PDF traz, para cada talhão, só o que foi encontrado: média por ponto (nos nematoides, o total de reboleiras), valor máximo e em quantos pontos apareceu.</p>
+</div>
+
+<!-- ============ TALHÃO ============ -->
+<div class="view" id="lev">
+  <details class="info" id="infoBox">
+    <summary>Identificação do talhão</summary>
+    <div style="padding:0 14px 10px"><button class="btn" id="detBtn">Reconhecer talhão pelo GPS</button></div>
+    <div class="form">
+      <label class="f">Fazenda<input class="t" data-k="fazenda" autocomplete="off"></label>
+      <label class="f">Talhão<input class="t" data-k="talhao" autocomplete="off"></label>
+      <label class="f">Cultura<input class="t" data-k="cultura" autocomplete="off"></label>
+      <label class="f">Data<input class="t" data-k="data" type="date"></label>
+      <label class="f">Responsável<input class="t" data-k="resp" autocomplete="off"></label>
+      <label class="f">Estádio da cultura<input class="t" data-k="estadio" autocomplete="off" placeholder="ex.: V6, R3"></label>
+    </div>
+  </details>
+  <details class="info" id="estBox">
+    <summary>Estande de plantas</summary>
+    <div class="estw">
+      <div class="form3">
+        <label class="f">Espaçamento (cm)<input class="t" data-ek="esp" inputmode="decimal"></label>
+        <label class="f">Linhas por ponto<input class="t" data-ek="lin" inputmode="numeric"></label>
+        <label class="f">Metros por linha<input class="t" data-ek="met" inputmode="decimal"></label>
+      </div>
+      <div class="epts" id="epts"></div>
+      <div class="ptbar" style="margin:10px 2px 4px"><b id="eTitle" style="font-size:20px">Estande – ponto 1</b><span class="st" id="eSt"></span></div>
+      <div id="elines"></div>
+      <div id="eres"></div>
+    </div>
+  </details>
+  <div class="col">
+    <div class="ptbar"><b id="ptTitle">Ponto 1</b><span class="st" id="ptSt">não avaliado</span></div>
+    <div class="lkban" id="lkBan" hidden>Este ponto já foi concluído e está travado. Os números podem ser consultados, mas não alterados.</div>
+    <div class="card geo">
+      <div class="georow"><button class="btn" id="gpsBtn">Marcar GPS do ponto</button><span id="gpsTxt" class="gtx">sem localização</span></div>
+      <div class="georow2"><label class="btn pri cam" for="camIn">Tirar foto do ponto</label><button class="btn" id="mapBtn">Ver mapa</button></div><input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <button class="btn" id="zeroBtn" style="margin-bottom:12px">Sem ocorrência neste ponto</button>
+    <div id="list"></div>
+  </div>
+  <div class="sum">
+    <div class="ptbar"><b>Resumo do talhão</b><span class="st ok" id="nPts">0 pontos</span></div>
+    <div id="sumBody"></div>
+    <div class="card quadro" style="margin-top:14px">
+      <b class="qt">Quadro de observações</b>
+      <label class="f">1. Como está a situação das plantas daninhas na área?<textarea data-q="dan" placeholder="Espécies, tamanho, reboleiras, escapes…"></textarea></label>
+      <label class="f">2. Como está o desenvolvimento e o aspecto visual das plantas?<textarea data-q="dev" placeholder="Uniformidade, porte, coloração, fechamento das entrelinhas…"></textarea></label>
+      <label class="f">3. Há estresse hídrico ou outro estresse?<textarea data-q="str" placeholder="Murcha, enrolamento de folhas, encharcamento, compactação…"></textarea></label>
+      <div class="f">4. Há fitotoxicidade de algum produto?
+        <div class="yn"><button data-fito="nao">Não</button><button data-fito="sim">Sim</button></div>
+        <textarea data-q="fitoD" placeholder="Se sim: sintomas, produto suspeito, onde ocorre…"></textarea></div>
+      <label class="f">5. Outras observações<textarea data-q="obs" placeholder="Pontos críticos, condições da lavoura…"></textarea></label>
+    </div>
+    <div class="stack" style="margin-top:14px">
+      <button class="btn pri" id="doneBtn">Concluir talhão ✓</button>
+      <button class="btn del" id="delLev">Apagar este talhão</button>
+    </div>
+    <p class="note">Média = soma dos pontos ÷ pontos avaliados (nos nematoides aparece o total de reboleiras; no tripes do ponteiro o valor do ponto vale por 10 plantas e é dividido por 10). Um ponto conta como avaliado quando recebe algum número ou quando você toca em “Sem ocorrência”. Ao sair de um ponto avaliado, ele fica travado e não pode mais ser alterado.</p>
+  </div>
+</div>
+<div class="view" id="guia">
+  <p class="note" style="margin-top:0">Toque numa praga ou doença para ver como identificar cada fase.</p>
+  <div class="card" style="font-size:14px">Para ver fotos de referência com internet: <a href="https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1152855/1/Doc-269-4-ed-2023.pdf" style="color:var(--g2);font-weight:700">Manual de identificação de insetos da soja (Embrapa Soja, 2023)</a>. Dica: baixe o PDF no celular na sede e ele abre depois sem sinal.</div>
+  <div id="guiaList"></div>
+</div>
+</main>
+<div class="msheet" id="msheet" role="dialog" aria-modal="true">
+  <div class="sh"><b id="mT">Mapa</b><button id="mX">Fechar</button></div>
+  <div class="mwrap" id="mwrap"><svg id="msvg"></svg>
+    <div class="mctl"><button id="mZi" aria-label="aproximar">+</button><button id="mZo" aria-label="afastar">−</button></div>
+  </div>
+  <div class="mbar"><div id="mInfo" class="minfo">Buscando sua posição…</div>
+    <div class="mbtns"><button class="btn" id="mFitT">Talhão</button><button class="btn" id="mFitF">Fazenda</button><button class="btn pri" id="mMe">Minha posição</button></div></div>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sh"><b id="shT"></b><button id="shX">Fechar</button></div><div class="sb" id="shB"></div></div>
+
+<div class="nav">
+  <button class="btn" id="prevBtn">◀ Anterior</button>
+  <button class="btn pri" id="resBtn">Resumo</button>
+  <button class="btn" id="nextBtn">Próximo ▶</button>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="modal" id="modal"><div><p id="mTxt"></p><div class="mb"><button class="btn" id="mNo">Cancelar</button><button class="btn pri" id="mYes">Confirmar</button></div></div></div>
+
+<script>
+{
+/* ---------- LOGO ---------- */
+const LOGO_W=420,LOGO_H=304,LOGO_B64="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/fsD6mZ/hJ4o0gkf6JqyzAZ6CWFR/OM18A19h/sBawYvHXjHQC3y3NhBeAZ7xyFD+korv4yo+0ymr5Wf4r9BZbLlro+8aKKK/DT6gKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoorxT45fE99Bsm8I6DcbdSuY83U6Nzbxn+EY6O36DnuK58ViYYam6k9kc2LxUMLSdWpsvx8jJ+MPxnaKS48J+D7srIpMd5qMR+6e8cZ9exb8B6188Hk5NFFfA4zGVMVU55/Jdj85xuNqYup7So/RdgoqK4uILS1e5uZkhhjG55JGwqj1JryvWfG2seLdZHh3wckkUMhKvc/dZ17tn+BPfqf0r1ci4cxWczl7K0acNZzlpGK8338t/lqY0qMqj027nUa943EOpDQfDVsNU1hzt2qcxw+pY98dx27mtTQdAk09jqOq3bahq8q4kun6IP7kY/hX6dai8J+EdP8AC2neXABLdyAefcsOXPoPRfb866Kts1zDB0IPA5Sn7P7U38VT/wCRh2it95XeznOK92nt37hRRRXzRiFFFVNUvo9L0S81KU4S2heY/wDAVJqoRc5KMd2NJt2R81/EfUhqnxP1adG3RxSi3Q+yAL/MGuWp0krzzPPKcvIxdifUnJ/nTa/obCYdYehCjHaKS+5WPuaUFTgoLogoBIIIOCORRRXQnbVFmvbzCaEP36Ee9fSH7E+pmx/amgtN2Bf6XdQY9SAsg/8AQDXy/azeTNz91uD/AI17d+zLqn9k/tYeCbjcAst8bU/9tY3j/mwr7Gpiv7RyivF/Eou/rbR/M5KcfZYiL6XP1booHSivw4+oCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA5jx94vtvBHgW81yYK8yjy7aEnHmyt90fTufYGvifUL+71TVbnUr+dp7q5kaWWVurMTkmvV/2hPFn9sePo/DttJutdJXD4OQ07AFvyGF/OvH6+IzrGOvXdNP3Y6fPqfA59jXXrunF+7HT59f8AIKo6vrGn6HpcmoalcLDCn4lj2VR3PtUGv+INO8OaS19qMu0dI4l+/K391R/XtXhOraxrfjnxPEhQySSN5dtaRn5Ywew/qxr6Lg7gqrnknicQ/Z4aHxS2vbdRvp6vZfgeZh8O6mr0Rq6z4h1/4ia7FpOnW7x2pbMdsp4wP+Wkh9vyHbmvVvCfhOx8K6UYICJrmTme5IwXPoPRR2FR+DfCdt4W0byvklvZcG4nA+8f7o/2R/8AXrpKvi3imjiILKMoj7PCQ6L7bX2n1avtfV7vWyTr1k17OnpFfiFFFFfAnKFFFFABXnfxi10aZ4D/ALMjYefqT+VjPIjX5mP8h+NehO6RRNJI4RFBZmY4AA5JNfMHj3xOfFXjS4vonY2cX7m1B/uD+L/gRyfxFfU8I5Y8Zjo1JL3Ker9ei+/X0R6OWYd1ayk9o6/5HMUUUV+zn1gUUUUAFdv8LNbGjfFvwtqkjY+w6tazk5x8qzLnn6ZriKkhnktbhLmI4eM7x9RzXZgcV9Xqa/C1Z+jInHmR+5gorK8M6iNY8F6Rq4OReWUNyDjGd8at/WtWvzRqzsfQLUKKKKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABVfULtLDSrm+kICQRNKxJwMKCf6VYrkPim8ifBnxI0ZIb7DIMggcHg9fas60+SnKfZNmVafs6cpromz4v1C+n1TV7rU7lt011M87n3Ykn+dc94j8R6f4Z0dr6+fLHiKFT80reg/qe1SeINfsPDmiyajfMdo+WONfvSN2Uf49q+e9f1/UPEesvqGoSZY8RxqfliXsq/wCea5uBuCKvEFb6xiLxw8Xq+sn/ACr9X09T81w+HdaXNLYXXNd1LxNrbXt6zO7HbFCmSsYzwqj/ADmvYvAHgpPDunC/v4w2qTr82efIX+4Pf1P4Vz/wx8FkGPxNqkOD1s4mH/kQj+X5+leq17/iJxbSjH+wMqtGjDSXLs7fZXkuvd6dHfTF11/Chsgooor8dOAKKKKACiivL/iH8UYNIjk0fw5PHPqJystypDJb+w7F/wBB9a7svy6vmFZUaEbv8F5s2oUJ15ckEUvi347WC3k8J6TNmZxi9lQ/cX/nmD6nv6DjvXilK7vJI0kjs7sSzMxyST1JNJX7dlGVUssw6oU9erfd9/8ALyPr8Lho4emoRCiiivUOgKKKKACjGeD34oooA/YP9nfWG179ljwHqTyGRzo8MLMTnLRjyz+qV6bXzv8AsS6sdS/ZC0e3LZOn3t3afTEpcfpIK+iK+HxceWtNebPapu8EwooornLCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACuL+LWteHdA+CviPUvFV41rpiWTpI8eN7MwwqID1YsQAO5NdpX5w/tefHD/hYPj//AIQjw9dlvDehzMrvG2VvLsZVn46qnKr77j3Fe3kOSSzfEqg/g+0/L/N7L7+hyY2tGlSfN10PA/E/iW+8T6017eHZGvywwA5WJfT3Pqe9angTwfL4l1kT3MbLpluwMzkY8w/88x9e/oPrXI1Outa9ptpt0rWL60jBLGOCYqpJ6nA71+tZxgq+FyiWFye1NpWW/urq152699dWfJeybjyQdj6kVVRAiAKoGAB0A9KWvlpPH/jWP7vifUfxk3fzFWF+JfjpOniS6P8AvIh/9lr+dJcBY3pUj+P+RzPJavSS/H/I+naK+aB8U/HgXH9vMfcwRn/2Wq03xG8cT53+Jbxc9o9qfyFTHgLHN61Ife//AJESyWt1kvx/yPp92WOMvIwRB1ZjgD8a5PXviT4S0FCsmpLeXGMiCzxKT9SPlH4mvnG+1jVtUJOpapeXee00zOPyJxVLAAwBivWwfANOLUsTVb8krfi7/kjppZLFa1JX9Du/FnxU17xHHJZ2n/Es09xhoomzJIPRn9PYYrhKKK+3weBoYKn7LDwUV/W/f5nr0qMKUeWCsgooorrNQooooAKKKKACiiigD9D/APgnvqzXHwd8VaKWz9j1hZwPQSwr/WM19g18C/8ABPDVjH4v8c6EW4ms7W8C/wC47oT/AORBX31Xx+aR5cTL5fkethnemgooorzzcKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoormfiB450T4cfDrU/GHiCbZZ2MW/YD80znhI09WZiAPrntV06cqs1Tgrt6JeYm1FXZ4r+1v8cP+Fb/D4eEfD12E8Ta5Eyh0PzWdsfleX2ZuVX/gR/hr8266bx14z174lfEjUfFmuO02oajNlYkywiXokSD0UYAHfr1Ne3fCT9jjx546WDV/GDP4T0R8OFnjzeTr1+WI/cB9X/75NftmWYfCcN4FfWZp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";
+document.getElementById("logoImg").src="data:image/jpeg;base64,"+LOGO_B64;document.getElementById("splashImg").src="data:image/jpeg;base64,"+LOGO_B64;
+{const sp=document.getElementById("splash"),hide=()=>{sp.classList.add("out");setTimeout(()=>sp.remove(),500)};sp.addEventListener("click",hide);setTimeout(hide,1500)}
+document.getElementById("hicon").src="data:image/jpeg;base64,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";
+/* ---------- LISTA DE PRAGAS (editar aqui) ---------- */
+const L5=["Postura","Neonata","Pequena","Média","Grande"],PER=["Postura","Ninfa","Adulto"],IS=["Incidência (% de 10 plantas)","Severidade (% na planta)","Posição (B/M/P)"];
+const G=[
+ ["LAGARTAS",[["Spodoptera frugiperda",["Postura","Neonata ponteiro (10 pl.)","Neonata","Pequena","Média","Grande","Vagens atacadas (%)"]],["Spodoptera cosmioides / eridania",["Postura","Neonata","Pequena","Média","Grande","Desfolha (%)"]],["Elasmo",["Postura","Neonata","Pequena","Média","Grande","Plantas comprometidas (%)"]],["Enroladeira",L5]]],
+ ["VAQUINHAS",[["Cerotoma",["Adulto"]],["Maecolaspis",["Adulto"]],["Diabrotica",["Adulto"]],["Outras vaquinhas – identificar",["Adulto"],1],["Desfolha por vaquinhas",["Desfolha (%)"]]]],
+ ["TRIPES",[["Tripes (Caliothrips / Frankliniella)",["Ponteiro (10 plantas)","Baixeiro (1 planta)","Pano de batida"]]]],
+ ["ÁCAROS",[["Ácaro-rajado",["Reboleira"]],["Ácaro-branco",["Reboleira"]],["Ácaro-verde",["Reboleira"]]]],
+ ["MOSCA-BRANCA",[["Mosca-branca",["Ninfa (1 planta)","Adulto (por metro)","Fumagina (presença)"]]]],
+ ["MINADORA",[["Larva-minadora",["Larva","Adulto"]]]],
+ ["PERCEVEJOS",[["Percevejo-marrom",PER],["Percevejo-verde-pequeno",PER],["Percevejo-asa-preta",PER],["Percevejo-barriga-verde",PER],["Percevejo-verde-grande",PER],["Outros percevejos",PER]]],
+ ["OUTRAS PRAGAS",[["Grilos",["Indivíduos"]],["Gafanhotos",["Indivíduos"]]]],
+ ["MOLUSCOS",[["Lesmas / caramujos",["Plantas atacadas (%)","Nº de moluscos"]]]],
+ ["DOENÇAS FOLIARES",[["Mancha-alvo",IS],["Cercospora",IS],["Septoria",IS],["Míldio",IS],["Antracnose",IS],["Oídio",IS],["Bacteriose",IS]]],
+ ["DOENÇAS DE GRÃOS",[["Podridão de grãos",IS]]],
+ ["DOENÇAS RADICULARES",[["Doenças radiculares",IS],["Tombamento de plântulas (Rhizoctonia)",["Tombamento (% de 10 pl.)"]]]],
+ ["NEMATOIDES",[["Pratylenchus",["Nº de reboleiras"]],["Nematoide de galhas (Meloidogyne)",["Nº de reboleiras"]],["Outros nematoides – identificar",["Nº de reboleiras"],1],["Soja louca II (Aphelenchoides besseyi)",["Nº de reboleiras"]]]],
+ ["INIMIGOS NATURAIS",[
+  ["Lagarta com Nomuraea (doença-branca)",["Nº encontrado"],0,"Doenças de insetos (fungos, vírus, nematoides)"],
+  ["Lagarta com vírus (baculovírus)",["Nº encontrado"]],
+  ["Lagarta com outros fungos (Beauveria etc.)",["Nº encontrado"]],
+  ["Lagarta com nematoide (mermitídeo)",["Nº encontrado"]],
+  ["Percevejo com Metarhizium",["Nº encontrado"]],
+  ["Percevejo com Beauveria",["Nº encontrado"]],
+  ["Percevejo com Isaria",["Nº encontrado"]],
+  ["Percevejo doente – outros (fungo ou vírus)",["Nº encontrado"]],
+  ["Lagarta parasitada – Diadegma / Campoletis",["Nº encontrado"],0,"Parasitoides"],
+  ["Lagarta parasitada – Cotesia / Microplitis (casulos)",["Nº encontrado"]],
+  ["Lagarta parasitada – moscas (taquinídeos)",["Nº encontrado"]],
+  ["Ovos de percevejo parasitados (Telenomus / Trissolcus)",["Nº encontrado"]],
+  ["Ovos de lagarta parasitados (Trichogramma)",["Nº encontrado"]],
+  ["Aranhas",["Nº encontrado"],0,"Predadores"],
+  ["Podisus (percevejo predador)",["Nº encontrado"]],
+  ["Geocoris",["Nº encontrado"]],
+  ["Nabis",["Nº encontrado"]],
+  ["Orius",["Nº encontrado"]],
+  ["Joaninhas",["Nº encontrado"]],
+  ["Crisopídeos (bicho-lixeiro)",["Nº encontrado"]],
+  ["Besouros predadores (Callida, Lebia)",["Nº encontrado"]],
+  ["Tesourinha (Doru)",["Nº encontrado"]],
+  ["Outros inimigos naturais – identificar",["Nº encontrado"],1]
+ ],1],
+ ["PLANTA",[["Planta arrancada",["Nº de nós","Altura (cm)"]]]]
+];
+/* ---------- GUIA ---------- */
+/* GUIA DE IDENTIFICAÇÃO — chave = nome da praga na ficha.
+   f: [rótulo da fase, descrição, chave da foto]  (foto em fotos/<chave>.jpg) */
+const GUIA={
+"Spodoptera frugiperda":{c:"Lagarta-do-cartucho",g:"Cor variável, de verde-clara a marrom-escura ou quase preta, com três linhas claras ao longo do dorso e uma faixa escura de cada lado. Cabeça sempre escura, com um “Y” invertido claro na testa. Pelos pretos saindo de pontos escuros; quatro pontos pretos em quadrado no penúltimo segmento.",f:[
+ ["Postura","Ovos agrupados, cobertos por pelos e escamas da mariposa, parecendo um tufo de algodão sujo. Geralmente na face de cima das folhas.","sf-postura"],
+ ["Neonata no ponteiro (10 plantas)","Em cada ponto, examine o ponteiro de 10 plantas e lance o TOTAL de neonatas encontradas nos 10. O app divide por 10 e pelo número de pontos: o resumo mostra lagartas neonatas por planta, no ponteiro.","sf-ponteiro"],
+ ["Neonata · 1º ínstar","Recém-eclodida, 1 a 2 mm, cabeça preta e corpo claro. Fica agrupada perto da postura e raspa a folha, deixando “janelinhas” transparentes. Desce por fios de seda.","sf-1"],
+ ["Pequena · 2º ínstar","Até cerca de 1 cm. Começa a se espalhar e a fazer pequenos furos. O “Y” da cabeça ainda é difícil de ver.","sf-2"],
+ ["Média · 3º ínstar","De 1 a 2 cm. O “Y” e os quatro pontos pretos já ficam visíveis. Furos maiores nas folhas.","sf-3"],
+ ["Grande · 4º ínstar ou mais","Acima de 2 cm, chegando a 4 cm. Desfolha intensa e pode atacar vagens. É a fase mais difícil de controlar.","sf-4"],
+ ["Vagens atacadas (%)","No ponto, ao abrir as plantas para o pano de batida, estime a % de vagens com dano de lagarta (5%, 10%…). O resumo mostra a média de vagens atacadas por ponto.","sf-vagens"]]},
+"Spodoptera cosmioides / eridania":{c:"Lagartas-das-vagens",g:"Lagartas-pretas. Cosmioides: lagarta grande, amarelo-pálida ou preta, com listras alaranjadas (uma no dorso e duas nos lados) e pontos brancos bem espaçados nas listras laterais; a recém-nascida é marrom, com uma área escura logo atrás das pernas. Eridania: nasce verde e depois fica marrom; listra do dorso vai até a cabeça, duas listras laterais amareladas com pontos brancos e uma faixa esbranquiçada acima das pernas, interrompida por uma mancha escura no tórax; cabeça mais saliente que a da cosmioides. Atacam folhas e vagens.",f:[
+ ["Postura","Cosmioides: ovos ovais, esbranquiçados, agrupados, geralmente nas folhas de baixo. Eridania: ovos esverdeados, em camadas, cobertos por pelos e escamas da mariposa.","sc-postura"],
+ ["Neonata · 1º ínstar","1 a 2 mm, agrupada (cosmioides marrom com mancha escura atrás das pernas; eridania verde). Raspa a folha deixando áreas transparentes.","sc-1"],
+ ["Pequena · 2º ínstar","Até cerca de 1 cm. Começam a aparecer as listras laterais.","sc-2"],
+ ["Média · 3º ínstar","De 1 a 2 cm. Listras alaranjadas ou amareladas e pontos brancos já visíveis.","sc-3"],
+ ["Grande · 4º ínstar ou mais","Acima de 2 cm, chegando a 4 cm. Come folhas e vagens inteiras.","sc-4"],
+ ["Desfolha (%)","Estime a % da área foliar comida pelas lagartas no ponto. O resumo mostra a média de desfolha dos pontos.","sc-desf"]]},
+"Elasmo":{c:"Lagarta-elasmo (Elasmopalpus lignosellus)",g:"Corpo verde-azulado com anéis marrom-avermelhados. Muito ativa: se contorce e pula quando é tocada. Vive no colo da planta, dentro de uma galeria no caule, com um abrigo de teia e terra. Ataca plântulas, principalmente em veranico e solo arenoso: a planta murcha e morre.",f:[
+ ["Postura","Ovos isolados, muito pequenos, no solo ou no colo da planta. Começam esverdeados e ficam avermelhados.","el-postura"],
+ ["Neonata · 1º ínstar","Muito pequena, raspa as folhas baixas antes de entrar no caule.","el-1"],
+ ["Pequena · 2º ínstar","Até 0,5 cm. Já começa a fazer a galeria no colo da planta.","el-2"],
+ ["Média · 3º ínstar","De 0,5 a 1 cm. Anéis avermelhados bem visíveis; abrigo de teia e terra na entrada da galeria.","el-3"],
+ ["Grande · 4º ínstar ou mais","Acima de 1 cm, até cerca de 1,5 cm. Plantas murchas ou mortas em sequência na linha.","el-4"],
+ ["Plantas comprometidas (%)","No ponto, estime a % de plantas atacadas pela elasmo (murchas, mortas ou com galeria no colo). O resumo mostra a média dos pontos.","el-plantas"]]},
+"Enroladeira":{c:"Lagarta-enroladeira (Omiodes indicata)",g:"Lagarta verde, chegando a cerca de 1,5 cm, muito ágil (anda para trás quando tocada). Junta ou dobra os folíolos com teia e raspa por dentro, deixando áreas secas e esbranquiçadas. O adulto é uma mariposa amarelada com pontos pretos nas asas.",f:[
+ ["Postura","Ovos isolados ou em pequenos grupos, achatados, na face de baixo das folhas.","en-postura"],
+ ["Neonata · 1º ínstar","Muito pequena, raspa a folha sem enrolar.","en-1"],
+ ["Pequena · 2º ínstar","Começa a juntar os folíolos com teia.","en-2"],
+ ["Média · 3º ínstar","Folíolos dobrados e presos; raspagem por dentro.","en-3"],
+ ["Grande · 4º ínstar ou mais","Até cerca de 1,5 cm. Várias folhas enroladas e secas no ponteiro e no terço médio.","en-4"]]},
+"Cerotoma":{c:"Vaquinha Cerotoma arcuata",g:"Besourinho de cerca de 6 mm, de cor bege a amarelada, com manchas pretas simétricas nos élitros (asas duras). Faz furos arredondados nas folhas; a larva vive no solo e ataca raízes e nódulos.",f:[["Adulto","Conte os adultos encontrados no ponto.","ce-adulto"]]},
+"Maecolaspis":{c:"Vaquinha Maecolaspis",g:"Besourinho de cerca de 5 mm, verde-metálico brilhante, com estrias e pontuações no dorso (“metálico”). Faz furos irregulares nas folhas.",f:[["Adulto","Conte os adultos encontrados no ponto.","ma-adulto"]]},
+"Diabrotica":{c:"Vaquinha Diabrotica speciosa (patriota)",g:"Besourinho de cerca de 5 mm, verde, com seis manchas amarelas ou alaranjadas nos élitros e cabeça castanho-avermelhada. Faz furos arredondados nas folhas; a larva (larva-alfinete) ataca raízes.",f:[["Adulto","Conte os adultos encontrados no ponto.","di-adulto"]]},
+"Outras vaquinhas – identificar":{c:"Outras espécies",g:"Escreva o nome da espécie no campo da ficha. Se não souber, fotografe e mande para o responsável técnico.",f:[["Adulto","Conte os adultos encontrados no ponto.","ov-adulto"]]},
+"Desfolha por vaquinhas":{c:"Índice de desfolha",g:"Furos arredondados ou irregulares nas folhas feitos pelos besourinhos.",f:[["Desfolha (%)","Estime a % da área foliar comida pelas vaquinhas no ponto. O resumo mostra a média de desfolha dos pontos.","va-desf"]]},
+"Tripes (Caliothrips / Frankliniella)":{c:"Tripes",g:"Insetos de 1 a 1,5 mm, alongados. Caliothrips: preto, com asas de faixas claras, na face de baixo das folhas do baixeiro, deixando as folhas prateadas ou bronzeadas. Frankliniella: amarelo a marrom, nas flores e no ponteiro. As ninfas são claras, amarelo-esbranquiçadas, sem asas. Use lupa.",f:[
+ ["Ponteiro (10 plantas)","Em cada ponto, examine 10 ponteiros e lance o TOTAL de tripes encontrado nos 10. O app divide por 10: lançar 10 tripes = 1 tripes por planta. O resumo mostra a média de tripes por ponteiro de planta.","tr-ponteiro"],
+ ["Baixeiro (1 planta)","Em cada ponto, examine 1 planta: vire as folhas de baixo e conte na face inferior. O número lançado já é por planta. Sintoma: folhas prateadas ou bronzeadas, com pontinhos pretos.","tr-baixeiro"],
+ ["Pano de batida","Conte os tripes que caírem no pano de batida do ponto. O resumo mostra a média de tripes por pano.","tr-pano"]]},
+"Ácaro-rajado":{c:"Tetranychus urticae",g:"Ácaro verde-amarelado com duas manchas escuras dos lados do corpo, visível com lupa. Fica na face de baixo das folhas e faz teia. As folhas ficam pontilhadas de amarelo e depois bronzeadas. Aparece em reboleiras, principalmente em veranico.",f:[["Reboleira","Conte o número de reboleiras (manchas de plantas atacadas) no ponto.","ar-reb"]]},
+"Ácaro-branco":{c:"Polyphagotarsonemus latus",g:"Muito pequeno, quase invisível a olho nu (precisa de lupa de 20x). Ataca o ponteiro: folhas novas enrugadas, encarquilhadas, com bordas viradas para baixo e face de baixo bronzeada e brilhante.",f:[["Reboleira","Conte o número de reboleiras no ponto.","ab-reb"]]},
+"Ácaro-verde":{c:"Mononychellus planki",g:"Ácaro verde, na face de baixo das folhas, com pouca teia. Folhas com pontuações amareladas.",f:[["Reboleira","Conte o número de reboleiras no ponto.","av-reb"]]},
+"Mosca-branca":{c:"Bemisia tabaci",g:"Fica na face de baixo das folhas. Em ataques fortes deixa as folhas meladas e com fumagina (fungo preto).",f:[
+ ["Ninfa (1 planta)","Escama achatada, oval, transparente a amarelada, parada, na face de baixo das folhas do terço médio e inferior. Use lupa. Em cada ponto, examine 1 planta; o resumo mostra ninfas por planta.","mb-ninfa"],
+ ["Adulto (por metro)","Cerca de 1 mm, asas brancas cobertas de cera. Em cada ponto, sacuda as plantas de 1 metro de linha e conte os adultos que voarem. O resumo mostra adultos por metro de linha.","mb-adulto"],
+ ["Fumagina (presença)","Fungo preto, parecido com fuligem, sobre as folhas meladas pela mosca-branca. Marque Sim ou Não em cada ponto. O resumo mostra em quantos % dos pontos havia fumagina.","mb-fumagina"]]},
+"Larva-minadora":{c:"Liriomyza spp.",g:"Mosquinha cuja larva vive dentro da folha, abrindo galerias.",f:[
+ ["Larva","Amarelada, dentro de galerias em zigue-zague, esbranquiçadas, na folha (as “minas”). Conte as minas com larva viva.","lm-larva"],
+ ["Adulto","Mosquinha de cerca de 2 mm, preta com uma mancha amarela no dorso.","lm-adulto"]]},
+"Percevejo-marrom":{c:"Euschistus heros",g:"Adulto de cerca de 11 mm, marrom, com dois espinhos pontudos nos “ombros” e uma meia-lua clara na ponta do escudo (escutelo). É o principal percevejo da soja.",f:[
+ ["Postura","Ovos amarelados em duas fileiras, de 5 a 8 ovos, nas folhas e vagens.","pm-postura"],
+ ["Ninfa","Achatada, marrom-acinzentada. No 1º ínstar fica agrupada sobre os ovos e não causa dano; a partir do 3º ínstar se espalha e suga as vagens. Na ficha, todas as fases entram como “Ninfa”.","pm-ninfa"],
+ ["Adulto","Marrom, espinhos laterais pontudos, meia-lua clara na ponta do escutelo.","pm-adulto"]],ins:"pm"},
+"Percevejo-verde-pequeno":{c:"Piezodorus guildinii",g:"Adulto de cerca de 10 mm, verde-claro, com uma faixa escura e grossa, sobre fundo avermelhado, atravessando a base do “ombro” (pronoto). Causa muito dano aos grãos.",f:[
+ ["Postura","Ovos pretos em duas fileiras, de 10 a 20 ovos, principalmente nas vagens.","pp-postura"],
+ ["Ninfa","Verde, com manchas pretas e avermelhadas no dorso. Na ficha, todas as fases entram como “Ninfa”.","pp-ninfa"],
+ ["Adulto","Verde-claro, menor que o verde-grande, faixa avermelhada no pronoto.","pp-adulto"]],ins:"pp"},
+"Percevejo-asa-preta":{c:"Edessa meditabunda",g:"Adulto de cerca de 13 mm, com cabeça, “ombro” e escudo verdes e asas pretas; barriga, pernas e antenas amarelo-acastanhadas.",f:[
+ ["Postura","Ovos verde-claros em grupos compactos, nas folhas.","pa-postura"],
+ ["Ninfa","Esverdeada, arredondada. Na ficha, todas as fases entram como “Ninfa”.","pa-ninfa"],
+ ["Adulto","Verde com asas escuras.","pa-adulto"]],ins:"pa"},
+"Percevejo-barriga-verde":{c:"Dichelops (Diceraeus) melacanthus",g:"Adulto de 9 a 11 mm, marrom por cima e com a barriga verde. Espinhos pontudos nos “ombros” e a cabeça terminando em duas pontas. Ataca plântulas, principalmente no milho safrinha.",f:[
+ ["Postura","Ovos verdes em fileiras duplas.","bv-postura"],
+ ["Ninfa","Achatada, marrom-esverdeada. Na ficha, todas as fases entram como “Ninfa”.","bv-ninfa"],
+ ["Adulto","Dorso marrom, barriga verde, cabeça pontuda.","bv-adulto"]],ins:"bv"},
+"Percevejo-verde-grande":{c:"Nezara viridula",g:"Adulto de 13 a 17 mm, verde (às vezes escurecido), barriga verde-clara e antenas avermelhadas; três pontinhos claros na base do escudo (escutelo).",f:[
+ ["Postura","Massa compacta de ovos creme-amarelados em forma de favo (50 a 100 ovos), que escurecem antes de eclodir.","vg-postura"],
+ ["Ninfa","Preta com manchas brancas, amarelas e vermelhas, ficando esverdeada nos ínstares finais. Na ficha, todas as fases entram como “Ninfa”.","vg-ninfa"],
+ ["Adulto","Verde uniforme, grande, três pontinhos claros na base do escutelo.","vg-adulto"]],ins:"vg"},
+"Outros percevejos":{c:"Outras espécies",g:"Por exemplo: percevejo-verde (Chinavia), Thyanta e outros. Fotografe e anote nas observações do talhão.",f:[["Postura","Conte as posturas.","op-postura"],["Ninfa","Conte as ninfas.","op-ninfa"],["Adulto","Conte os adultos.","op-adulto"]]},
+"Grilos":{c:"Grilos",g:"Escuros, de hábito noturno. Cortam plântulas rente ao solo. Procure sob a palhada e em rachaduras do solo.",f:[["Indivíduos","Conte os grilos encontrados no ponto.","gr"]]},
+"Gafanhotos":{c:"Gafanhotos",g:"Comem as folhas a partir das bordas. Conte ao caminhar pelo ponto, antes de mexer nas plantas.",f:[["Indivíduos","Conte os gafanhotos encontrados no ponto.","ga"]]},
+"Lesmas / caramujos":{c:"Moluscos",g:"Não são insetos: são moluscos. Ficam sob a palhada e saem à noite ou em dias úmidos e nublados. Raspam folhas e cotilédones e cortam plântulas, deixando rastro de muco brilhante. Procure ao amanhecer, levantando a palha.",f:[
+ ["Plantas atacadas (%)","No ponto, estime a % de plantas com dano de lesma ou caramujo (folhas raspadas, plântulas cortadas, rastro de muco).","le-plantas"],
+ ["Nº de moluscos","Conte as lesmas e os caramujos encontrados no ponto, inclusive embaixo da palha. O resumo mostra moluscos por ponto.","le-ind"]]},
+"Planta arrancada":{c:"Desenvolvimento da planta",g:"Use a mesma planta arrancada no ponto (a das ninfas de mosca-branca, tripes do baixeiro e doenças).",f:[["Nº de nós","Conte os nós da haste principal, do primeiro nó (cotiledonar) até o último com folha aberta. O resumo mostra a média por ponto.","pl-nos"],["Altura (cm)","Meça do solo até a ponta da haste principal, em centímetros. O resumo mostra a média por ponto.","pl-alt"]]},
+"Mancha-alvo":{c:"Corynespora cassiicola",g:"Manchas arredondadas castanho-avermelhadas com halo amarelo e anéis por dentro, como um alvo. Começa no terço inferior e sobe. Também aparece na haste e na vagem.",f:[
+ ["Incidência","% de folhas (ou plantas) com sintoma no ponto.","ma-inc"],["Severidade","% da área da folha tomada pelas manchas.","ma-sev"]]},
+"Cercospora":{c:"Crestamento e mancha-púrpura (Cercospora kikuchii)",g:"Folhas de cima com cor arroxeada ou bronzeada, aspecto de couro, secando (crestamento). Nos grãos, causa a mancha-púrpura. A mancha olho-de-rã (C. sojina) aparece como manchas com centro cinza e borda marrom-avermelhada.",f:[
+ ["Incidência","% de folhas (ou plantas) com sintoma no ponto.","ce-inc"],["Severidade","% da área da folha afetada.","ce-sev"]]},
+"Septoria":{c:"Mancha-parda (Septoria glycines)",g:"Manchas pequenas, castanho-escuras e angulosas, com halo amarelo, nas folhas de baixo. A desfolha vai de baixo para cima. Aparece cedo, já no início do ciclo.",f:[
+ ["Incidência","% de folhas (ou plantas) com sintoma no ponto.","se-inc"],["Severidade","% da área da folha afetada.","se-sev"]]},
+"Míldio":{c:"Peronospora manshurica",g:"Manchas verde-claras que ficam amarelas na face de cima da folha. Na face de baixo, sob a mancha, aparece um mofo cinza-azulado. É mais fácil de ver de manhã.",f:[
+ ["Incidência","% de folhas (ou plantas) com sintoma no ponto.","mi-inc"],["Severidade","% da área da folha afetada.","mi-sev"]]},
+"Antracnose":{c:"Colletotrichum truncatum",g:"Manchas escuras em hastes, pecíolos e vagens; nervuras escurecidas. As vagens ficam retorcidas e chochas, com pontinhos pretos. Aumenta com chuva e calor.",f:[
+ ["Incidência","% de plantas (ou vagens) com sintoma no ponto.","an-inc"],["Severidade","% da área afetada.","an-sev"]]},
+"Oídio":{c:"Erysiphe diffusa",g:"Pó branco por cima das folhas, que pode cobrir a folha toda e deixá-la acinzentada. Mais comum com tempo frio e seco.",f:[
+ ["Incidência","% de folhas (ou plantas) com sintoma no ponto.","oi-inc"],["Severidade","% da área da folha coberta pelo pó branco.","oi-sev"]]},
+"Bacteriose":{c:"Crestamento e pústula bacteriana",g:"Manchas pequenas e angulosas, de aspecto encharcado (oleoso) quando novas, com halo amarelo; depois secam e ficam marrom-escuras, e a folha pode rasgar. Na pústula bacteriana, aparece uma pequena elevação clara no centro da mancha, na face de baixo. Não precisa separar o tipo: lance tudo como bacteriose. Piora com chuva e vento.",f:[["Incidência","","ba-inc"]]},
+"Podridão de grãos":{c:"Grãos ardidos e mofados",g:"Abra as vagens: grãos manchados, enrugados, ardidos ou com mofo. Ocorre com chuva na maturação e atraso na colheita.",f:[
+ ["Incidência","% de vagens (ou grãos) com sintoma no ponto.","pg-inc"],["Severidade","% dos grãos danificados.","pg-sev"]]},
+"Doenças radiculares":{c:"Podridões de raiz",g:"Plantas murchas ou amareladas, às vezes em reboleira. Arranque e corte a raiz: raiz escurecida, apodrecida ou descascando. Causadas por Fusarium, Rhizoctonia, Macrophomina, entre outros.",f:[
+ ["Incidência","% de plantas com sintoma no ponto.","dr-inc"],["Severidade","% da raiz afetada.","dr-sev"]]},
+"Tombamento de plântulas (Rhizoctonia)":{c:"Rhizoctonia solani",keep:1,g:"Plântulas que murcham e tombam logo após a emergência. No colo, rente ao solo, aparece uma lesão marrom-avermelhada, deprimida, que estrangula o caule. Falhas na linha. Mais comum com solo úmido, compactado ou com muita palhada.",f:[["Tombamento (% de 10 pl.)","No ponto, olhe 10 plantas e lance a % com tombamento. Exemplo: 1 de 10 plantas = 10%. O resumo mostra a média dos pontos.","rz-tomb"]]},
+"Pratylenchus":{c:"Nematoide-das-lesões (Pratylenchus brachyurus)",g:"Reboleiras de plantas menores e amareladas. As raízes ficam com lesões escuras, necrosadas, e com poucas raízes finas. Mais comum em solo arenoso.",f:[["Nº de reboleiras","Conte as reboleiras com esses sintomas no ponto.","pr-reb"]]},
+"Nematoide de galhas (Meloidogyne)":{c:"Meloidogyne javanica / incognita",g:"Reboleiras de plantas atrofiadas, com folhas amarelas entre as nervuras (“carijó”). Nas raízes, engrossamentos (galhas). Não confunda com nódulos: o nódulo se solta fácil com a unha; a galha faz parte da raiz.",f:[["Nº de reboleiras","Conte as reboleiras com esses sintomas no ponto.","mg-reb"]]},
+"Outros nematoides – identificar":{c:"Outros nematoides",g:"Por exemplo: nematoide-de-cisto (Heterodera glycines), com cistos brancos ou amarelados minúsculos presos à raiz, e o reniforme (Rotylenchulus). Escreva o nome no campo da ficha e colete solo e raiz para análise.",f:[["Nº de reboleiras","Conte as reboleiras no ponto.","on-reb"]]},
+"Lagarta com Nomuraea (doença-branca)":{c:"Metarhizium (Nomuraea) rileyi",g:"Lagarta morta, dura, presa à folha, coberta por um mofo branco que depois fica verde-claro. Comum com chuva e alta umidade. Conte as lagartas doentes no ponto.",f:[["Nº encontrado","Lagartas mumificadas, brancas ou esverdeadas.","in-nomuraea"]]},
+"Lagarta com vírus (baculovírus)":{c:"Vírus de poliedrose nuclear",g:"Lagarta mole, amarelada ou escura, pendurada de cabeça para baixo nas folhas. Quando se rompe, solta um líquido escuro.",f:[["Nº encontrado","Lagartas flácidas, penduradas.","in-virus"]]},
+"Lagarta com outros fungos (Beauveria etc.)":{c:"Beauveria e outros",g:"Lagarta morta coberta por mofo branco e algodonoso (Beauveria) ou de outra cor. Anote a cor do fungo nas observações.",f:[["Nº encontrado","Lagartas mortas com mofo.","in-outfungo"]]},
+"Lagarta com nematoide (mermitídeo)":{c:"Nematoides mermitídeos",g:"Lagarta parada e descolorida, de onde sai um verme branco, longo e fino. Às vezes o verme aparece solto perto da lagarta morta.",f:[["Nº encontrado","Lagartas com verme branco saindo do corpo.","in-mermi"]]},
+"Percevejo com Metarhizium":{c:"Metarhizium anisopliae",g:"Percevejo morto, preso à planta, coberto por um mofo que começa branco e fica verde-oliva escuro.",f:[["Nº encontrado","Percevejos mortos com mofo verde-oliva.","in-metarh"]]},
+"Percevejo com Beauveria":{c:"Beauveria bassiana",g:"Percevejo morto coberto por mofo branco, de aspecto de algodão ou pó.",f:[["Nº encontrado","Percevejos mortos com mofo branco.","in-beauv"]]},
+"Percevejo com Isaria":{c:"Isaria (Cordyceps) fumosorosea",g:"Percevejo morto coberto por mofo branco que fica rosado ou acinzentado.",f:[["Nº encontrado","Percevejos mortos com mofo rosado.","in-isaria"]]},
+"Percevejo doente – outros (fungo ou vírus)":{c:"Outros",g:"Percevejo morto ou doente sem identificação. Fotografe e anote nas observações.",f:[["Nº encontrado","Percevejos doentes não identificados.","in-percout"]]},
+"Lagarta parasitada – Diadegma / Campoletis":{c:"Vespinhas parasitoides (Ichneumonidae)",g:"A vespinha põe o ovo dentro da lagarta pequena. A lagarta parasitada fica menor e lenta; depois aparece um casulo único, ovalado, preso à folha no lugar da lagarta.",f:[["Nº encontrado","Lagartas parasitadas ou casulos.","in-diadegma"]]},
+"Lagarta parasitada – Cotesia / Microplitis (casulos)":{c:"Vespinhas parasitoides (Braconidae)",g:"Pequenos casulos brancos ou amarelados presos ao corpo da lagarta ou ao lado dela, às vezes em grupo.",f:[["Nº encontrado","Lagartas com casulos.","in-cotesia"]]},
+"Lagarta parasitada – moscas (taquinídeos)":{c:"Moscas parasitoides (Tachinidae)",g:"Ovinhos brancos colados no corpo da lagarta, geralmente perto da cabeça, ou pupário marrom-avermelhado ao lado da lagarta morta.",f:[["Nº encontrado","Lagartas com ovos de mosca ou pupários.","in-taquini"]]},
+"Ovos de percevejo parasitados (Telenomus / Trissolcus)":{c:"Microvespas parasitoides de ovos",g:"Ovos de percevejo escurecidos (pretos ou acinzentados) ou com um furinho redondo por onde saiu a vespinha. Conte as posturas parasitadas.",f:[["Nº encontrado","Posturas com ovos escuros ou furados.","in-telenomus"]]},
+"Ovos de lagarta parasitados (Trichogramma)":{c:"Trichogramma",g:"Ovos de lagarta que ficam pretos. Conte as posturas parasitadas.",f:[["Nº encontrado","Ovos pretos.","in-tricho"]]},
+"Aranhas":{c:"Aranhas",g:"Predadoras importantes de lagartas pequenas, ovos e adultos de insetos. Conte as aranhas no pano e nas plantas do ponto.",f:[["Nº encontrado","Aranhas encontradas no ponto.","in-aranha"]]},
+"Podisus (percevejo predador)":{c:"Podisus nigrispinus",g:"Parecido com o percevejo-marrom, mas com o bico (rostro) grosso e curto, voltado para a frente quando se alimenta, e espinhos nos ombros. Ataca lagartas, espetando o bico nelas. Não confunda com praga.",f:[["Nº encontrado","Ninfas e adultos de Podisus.","in-podisus"]]},
+"Geocoris":{c:"Geocoris spp.",g:"Percevejo predador pequeno (3 a 4 mm), cinza ou escuro, com olhos grandes e saltados para os lados. Come ovos, lagartas pequenas, tripes e ácaros.",f:[["Nº encontrado","Ninfas e adultos.","in-geocoris"]]},
+"Nabis":{c:"Nabis spp.",g:"Percevejo predador alongado e fino, de 7 a 9 mm, cor palha, com as pernas da frente engrossadas para agarrar presas.",f:[["Nº encontrado","Ninfas e adultos.","in-nabis"]]},
+"Orius":{c:"Orius spp.",g:"Percevejo predador muito pequeno (2 a 3 mm), preto com manchas claras nas asas. Fica nas flores, comendo tripes e ácaros.",f:[["Nº encontrado","Ninfas e adultos.","in-orius"]]},
+"Joaninhas":{c:"Coccinellidae",g:"Besouros arredondados e coloridos. As larvas são alongadas, escuras e com espinhos. Comem pulgões, ovos e lagartas pequenas.",f:[["Nº encontrado","Larvas e adultos.","in-joaninha"]]},
+"Crisopídeos (bicho-lixeiro)":{c:"Chrysoperla e outros",g:"Adulto verde, de asas transparentes com muitas nervuras e olhos dourados. A larva (bicho-lixeiro) é achatada, com mandíbulas em pinça, e às vezes carrega restos nas costas. Os ovos ficam na ponta de um fio fino.",f:[["Nº encontrado","Larvas e adultos.","in-criso"]]},
+"Besouros predadores (Callida, Lebia)":{c:"Carabídeos",g:"Besourinhos ágeis e brilhantes, de cores metálicas ou com manchas, que correm sobre as plantas atrás de lagartas.",f:[["Nº encontrado","Adultos e larvas.","in-carab"]]},
+"Tesourinha (Doru)":{c:"Doru luteipes",g:"Inseto alongado, marrom, com uma pinça na ponta do abdome. Come ovos e lagartas pequenas.",f:[["Nº encontrado","Ninfas e adultos.","in-doru"]]},
+"Outros inimigos naturais – identificar":{c:"Outros",g:"Escreva o nome no campo da ficha. Fotografe e mande para o responsável técnico.",f:[["Nº encontrado","Conte os encontrados.","in-outros"]]},
+"Soja louca II (Aphelenchoides besseyi)":{c:"Aphelenchoides besseyi",g:"Reboleiras em que as plantas continuam verdes enquanto o resto da lavoura matura. Haste engrossada, folhas deformadas e enrugadas, superbrotamento e vagens chochas.",f:[["Nº de reboleiras","Conte as reboleiras com esses sintomas no ponto.","sl-reb"]]}
+};
+G.forEach(([cl,ps])=>{if(!cl.startsWith("DOENÇAS"))return;ps.forEach(([n])=>{const g=GUIA[n];if(!g||g.keep)return;const k=g.f[0][2].replace(/-inc$/,"");
+  g.f=[["Incidência (% de 10 plantas)","Olhe 10 plantas no ponto e lance a % com sintoma. Exemplo: 5 de 10 plantas = 50%.",k+"-inc"],
+   ["Severidade (% na planta)","Na planta arrancada, estime quantos % da área foliar estão tomados pela doença (1%, 2%, 5%…).",k+"-sev"],
+   ["Posição (B/M/P)","Na planta arrancada, comece pelo baixeiro e vá subindo. Marque a posição mais alta onde achou a doença: B = baixeiro, M = terço médio, P = ponteiro. No resumo aparece a posição mais alta do talhão e a % de pontos em cada uma.",k+"-pos"]]})});
+const INSTARES=["1º ínstar","2º ínstar","3º ínstar","4º ínstar","5º ínstar"];
+
+const FOTOS=new Set([]);
+const pctClass=c=>c.startsWith("DOENÇAS");
+const ITEMS=[],PESTS=[];
+G.forEach(([cl,ps],gi)=>ps.forEach(([nm,est,ed,sub],pi)=>{const pid="p"+gi+"_"+pi;PESTS.push({pid,cl,nm,ed:!!ed,sub});est.forEach((e,ei)=>ITEMS.push({id:pid+"_"+ei,pid,cl,nm,est:e,pct:pctClass(cl),tot:cl==="NEMATOIDES"}))}));
+const TMETA={"Ponteiro (10 plantas)":{div:10,un:" /planta"},"Baixeiro (1 planta)":{un:" /planta"},"Pano de batida":{un:" /pano"}};
+const PANO=["LAGARTAS","VAQUINHAS","PERCEVEJOS","OUTRAS PRAGAS","INIMIGOS NATURAIS"];
+TMETA["Ninfa (1 planta)"]={un:" /planta"};TMETA["Plantas comprometidas (%)"]={pct:true,un:""};TMETA["Desfolha (%)"]={pct:true,un:""};TMETA["Fumagina (presença)"]={yn:true,un:""};TMETA["Nº de nós"]={un:" nós"};TMETA["Altura (cm)"]={un:" cm"};TMETA["Plantas atacadas (%)"]={pct:true,un:""};TMETA["Nº de moluscos"]={un:" /ponto"};TMETA["Vagens atacadas (%)"]={pct:true,un:""};TMETA["Posição (B/M/P)"]={pos:true,pct:false};TMETA["Neonata ponteiro (10 pl.)"]={div:10,un:" /planta"};TMETA["Adulto (por metro)"]={un:" /metro"};
+ITEMS.forEach(i=>{if(TMETA[i.est])Object.assign(i,TMETA[i.est]);else if(i.est==="Postura")i.un=" /ponto";else if(PANO.includes(i.cl))i.un=" /pano"});
+const IBY=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+const PBY=Object.fromEntries(PESTS.map(p=>[p.pid,p]));
+const NP=10,$=id=>document.getElementById(id),KEY="monit_v2";
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const br=d=>d?d.split("-").reverse().join("/"):"";
+
+/* ---------- ESTADO (guardado no aparelho) ---------- */
+let D={monitor:"",levs:[],act:null};
+try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&Array.isArray(o.levs))D=Object.assign(D,o)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("Atenção: não foi possível guardar no aparelho.")}};
+const L=()=>D.levs.find(l=>l.id===D.act);
+const newLevObj=()=>{const prev=D.levs[D.levs.length-1];return{id:"L"+Date.now(),info:{fazenda:prev?prev.info.fazenda:"",talhao:"",cultura:prev?prev.info.cultura:"Soja",data:today(),resp:D.monitor,estadio:prev?prev.info.estadio:""},cur:0,vals:{},vis:Array(NP).fill(false),names:{},obs:""}};
+const nm=(p,l)=>(p.ed&&l.names[p.pid])?(p.nm.replace(/ – (outra|identificar)$/,"")+" – "+l.names[p.pid]):p.nm;
+const get=(l,id,p)=>{const a=l.vals[id];return a&&a[p]!=null?a[p]:null};
+const nVis=l=>l.vis.filter(Boolean).length;
+const BMP=["","B","M","P"];
+function stats(l,id){const n=nVis(l);if(!n)return null;if(IBY[id]&&IBY[id].yn){let y=0;l.vis.forEach((v,i)=>{if(v&&get(l,id,i)===1)y++});return{yn:true,m:y/n*100,mx:0,f:y,n}}if(IBY[id]&&IBY[id].pos){const c=[0,0,0,0];let mx=0;l.vis.forEach((v,i)=>{if(!v)return;const x=get(l,id,i)||0;if(x){c[x]++;if(x>mx)mx=x}});return{pos:true,m:mx,mx,c,n,dist:[1,2,3].filter(k=>c[k]).map(k=>BMP[k]+" "+Math.round(c[k]/n*100)+"%").join(" · ")}}let s=0,mx=0,f=0;l.vis.forEach((v,i)=>{if(!v)return;const x=get(l,id,i)||0;s+=x;if(x>mx)mx=x;if(x>0)f++});const dv=(IBY[id]&&IBY[id].div)||1;return{m:s/n/dv,sum:s,mx:mx/dv,f,n}}
+const val=(i,s)=>i.yn?fmt(s.m)+" % dos pontos":i.pos?BMP[s.mx]+" (mais alta) · "+s.dist:i.tot?fmt(s.sum)+" reb.":fmt(s.m)+(i.pct?" %":"")+(i.un||"");
+const pval=(i,v)=>fmt(v)+(i.tot?" reb.":i.pct?" %":i.un===" /planta"?" /pl.":i.un||"");
+const fmt=v=>v==null?"":(Math.round(v*100)/100).toLocaleString("pt-BR",{maximumFractionDigits:2});
+const parse=t=>{t=String(t).trim().replace(",",".");if(t==="")return null;const v=parseFloat(t);return isFinite(v)&&v>=0?v:null};
+const hits=l=>{const out=[];G.forEach(([cl])=>{const rs=ITEMS.filter(i=>i.cl===cl).map(i=>({i,s:stats(l,i.id)})).filter(r=>r.s&&r.s.m>0);if(rs.length)out.push([cl,rs])});return out};
+const levTitle=l=>[l.info.fazenda||"Sem fazenda",l.info.talhao?"Talhão "+l.info.talhao:"talhão ?"].join(" · ");
+
+/* ---------- MONTA A FICHA ---------- */
+$("grp").innerHTML=G.map(([cl],gi)=>`<a href="#g${gi}">${esc(cl.charAt(0)+cl.slice(1).toLowerCase())}</a>`).join("");
+$("list").innerHTML=G.map(([cl,ps,fold],gi)=>`<section class="cl${fold?" fold":""}" id="g${gi}">${fold?`<h3><button class="fbtn" data-fold="g${gi}" aria-expanded="false"><span>${esc(cl)}</span><span class="fx">Toque para abrir ▾</span></button></h3>`:`<h3>${esc(cl)}</h3>`}`+ps.map((_,pi)=>{
+  const p=PBY["p"+gi+"_"+pi],its=ITEMS.filter(i=>i.pid===p.pid);
+  const title=p.ed?`<input data-name="${p.pid}" placeholder="${esc(p.nm)} (digite o nome)">`:esc(p.nm);
+  return (p.sub?`<div class="subh">${esc(p.sub)}</div>`:"")+`<div class="pr"><div class="pn">${p.ed?title:`<span>${title}</span>`}${GUIA[p.nm]?`<button class="how" data-how="${esc(p.nm)}">Identificar ›</button>`:""}</div>`+its.map(i=>i.yn?`<div class="row" id="r_${i.id}"><span class="lb">${esc(i.est)}</span><span class="bmp yn2"><button data-pos="1" data-id="${i.id}">Sim</button><button data-pos="0" data-id="${i.id}">Não</button></span></div>`:i.pos?`<div class="row" id="r_${i.id}"><span class="lb">${esc(i.est)}</span><span class="bmp">${[1,2,3].map(k=>`<button data-pos="${k}" data-id="${i.id}" aria-label="${["","baixeiro","terço médio","ponteiro"][k]}">${BMP[k]}</button>`).join("")}</span></div>`:`<div class="row" id="r_${i.id}"><span class="lb">${esc(i.est)}</span><span class="stp"><button data-d="-1" data-id="${i.id}" aria-label="menos">−</button><input inputmode="decimal" data-id="${i.id}" aria-label="${esc(p.nm+" "+i.est)}"><button data-d="1" data-id="${i.id}" aria-label="mais">+</button><span class="u">${i.pct?"%":""}</span></span></div>`).join("")+`</div>`}).join("")+`</section>`).join("");
+const ptsEl=$("pts");
+ptsEl.innerHTML=Array.from({length:NP},(_,i)=>`<button class="pt" data-p="${i}">${i+1}</button>`).join("");
+const INP={};document.querySelectorAll("#list input[data-id]").forEach(i=>INP[i.dataset.id]=i);
+
+/* ---------- TELAS ---------- */
+function showHome(){D.act=null;save();document.body.className="home";$("h1").textContent="Monitoramento";$("sub").textContent=D.monitor||"";renderHome();window.scrollTo({top:0})}
+function openLev(id){D.act=id;save();const l=L();document.body.className="lev";
+  document.querySelectorAll("#lev .form input").forEach(i=>i.value=l.info[i.dataset.k]||"");
+  document.querySelectorAll("input[data-name]").forEach(i=>i.value=l.names[i.dataset.name]||"");
+  document.querySelectorAll("[data-q]").forEach(t=>t.value=l[t.dataset.q]||"");paintFito();$("infoBox").open=!l.info.talhao;renderEst();$("estBox").open=false;$("resBtn").textContent="Resumo";
+  paintSub();paintPoint();window.scrollTo({top:0})}
+function renderHome(){
+  $("monitor").value=D.monitor||"";
+  $("levH").textContent=D.levs.length?`Levantamentos (${D.levs.length})`:"Levantamentos";
+  $("levList").innerHTML=D.levs.length?D.levs.map(l=>{const n=nVis(l),h=hits(l).reduce((a,[,r])=>a+r.length,0);
+    return `<button class="levc" data-open="${esc(l.id)}"><span><span class="ti">${esc(levTitle(l))}</span><br><span class="me">${esc(br(l.info.data))} · ${n} ${n===1?"ponto":"pontos"}${h?` <span class="badge">${h} ocorrência${h>1?"s":""}</span>`:""}</span></span><span class="go">›</span></button>`}).join(""):`<p class="empty">Nenhum talhão ainda. Toque em “+ Novo talhão” para começar.</p>`}
+function paintPts(){const l=L();[...ptsEl.children].forEach((b,i)=>{b.classList.toggle("lk",!!(l.lock&&l.lock[i]));b.classList.toggle("on",i===l.cur&&!document.body.classList.contains("res"));b.classList.toggle("v",l.vis[i])})}
+function paintSt(){const l=L(),v=l.vis[l.cur],lk=isLk(l);$("ptSt").textContent=lk?"concluído · travado":v?"avaliado":"não avaliado";$("ptSt").classList.toggle("ok",v);document.body.classList.toggle("locked",lk);Object.values(INP).forEach(i=>i.readOnly=lk);document.querySelectorAll("#list input[data-name]").forEach(i=>i.readOnly=lk);$("lkBan").hidden=!lk;paintPts()}
+function paintPoint(){const l=L();$("ptTitle").textContent="Ponto "+(l.cur+1);paintGeo();
+  ITEMS.forEach(i=>{const x=get(l,i.id,l.cur),inp=INP[i.id];if(i.pos||i.yn){document.querySelectorAll(`[data-pos][data-id="${i.id}"]`).forEach(b=>b.classList.toggle("on",+b.dataset.pos===x))}else if(document.activeElement!==inp)inp.value=x==null?"":fmt(x);$("r_"+i.id).classList.toggle("has",!!x)});paintSt()}
+function paintSub(){const l=L();$("h1").textContent=l.info.talhao?"Talhão "+l.info.talhao:"Novo talhão";$("sub").textContent=l.info.fazenda||""}
+const isLk=(l=L())=>!!(l&&l.lock&&l.lock[l.cur]);
+function lockCur(l=L()){if(l&&l.vis[l.cur]){if(!l.lock)l.lock=[];l.lock[l.cur]=true;save()}}
+function lockAll(l=L()){if(!l)return;l.vis.forEach((v,i)=>{if(v){if(!l.lock)l.lock=[];l.lock[i]=true}});save()}
+const lkMsg=()=>toast("Ponto concluído e travado: não pode ser alterado.");
+function setVal(id,v){const l=L();if(isLk(l))return lkMsg();if(!l.vals[id])l.vals[id]=Array(NP).fill(null);l.vals[id][l.cur]=v;if(v!=null)l.vis[l.cur]=true;save()}
+function renderSum(){const l=L(),n=nVis(l),hs=hits(l);$("nPts").textContent=n+(n===1?" ponto":" pontos");
+  $("sumBody").innerHTML=!n?`<p class="empty">Nenhum ponto avaliado ainda.</p>`:hs.length?`<table><thead><tr><th>Praga / doença</th><th>Estádio</th><th style="text-align:right">Média / total</th></tr></thead><tbody>`+hs.map(([cl,rs])=>`<tr class="k"><td colspan="3">${esc(cl)}</td></tr>`+rs.map(r=>`<tr><td>${esc(nm(PBY[r.i.pid],l))}</td><td>${esc(r.i.est)}</td><td class="n">${val(r.i,r.s)}</td></tr>`).join("")).join("")+`</tbody></table>`:`<p class="empty">Nenhuma ocorrência nos ${n} pontos avaliados.</p>`}
+
+/* ---------- EVENTOS ---------- */
+$("monitor").addEventListener("input",e=>{if(D.auth)return;D.monitor=e.target.value;save()});
+$("levList").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(b)openLev(b.dataset.open)});
+$("newLev").onclick=()=>{const l=newLevObj();D.levs.push(l);save();openLev(l.id);$("infoBox").open=true};
+$("backBtn").onclick=()=>{closeGuide();if(document.body.classList.contains("lev"))lockCur();showHome()};
+$("doneBtn").onclick=()=>{lockAll();toast("Talhão concluído e travado ✔");showHome()};
+$("list").addEventListener("click",e=>{const q=e.target.closest("[data-pos]");if(!q)return;const l=L(),k=+q.dataset.pos,cur=get(l,q.dataset.id,l.cur);setVal(q.dataset.id,cur===k?null:k);paintPoint()});
+$("list").addEventListener("click",e=>{const b=e.target.closest("button[data-d]");if(!b)return;const l=L(),it=ITEMS.find(i=>i.id===b.dataset.id),step=it.pct?5:1;let v=(get(l,it.id,l.cur)||0)+step*(+b.dataset.d);if(v<0)v=0;if(it.pct&&v>100)v=100;setVal(it.id,v);paintPoint()});
+$("list").addEventListener("input",e=>{const t=e.target,l=L();if(t.dataset.name){if(isLk(l))return;l.names[t.dataset.name]=t.value.trim();save();return}if(!t.dataset.id)return;const v=parse(t.value);setVal(t.dataset.id,v);$("r_"+t.dataset.id).classList.toggle("has",!!v);paintSt()});
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-fold]");if(!b)return;const sec=$(b.dataset.fold),on=sec.classList.toggle("open");b.setAttribute("aria-expanded",on);b.querySelector(".fx").textContent=on?"Fechar ▴":"Toque para abrir ▾"});
+$("grp").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;const sec=document.querySelector(a.getAttribute("href"));if(sec&&sec.classList.contains("fold")&&!sec.classList.contains("open"))sec.querySelector("[data-fold]").click()});
+$("list").addEventListener("focusin",e=>{if(e.target.dataset.id)setTimeout(()=>{try{e.target.select()}catch(x){}},0)});
+ptsEl.addEventListener("click",e=>{const b=e.target.closest(".pt");if(!b)return;if(+b.dataset.p!==L().cur)lockCur();L().cur=+b.dataset.p;document.body.classList.remove("res");$("resBtn").textContent="Resumo";save();paintPoint();window.scrollTo({top:0})});
+$("zeroBtn").onclick=()=>{const l=L();if(isLk(l))return lkMsg();l.vis[l.cur]=true;save();paintSt();toast("Ponto "+(l.cur+1)+" marcado como avaliado")};
+const go=d=>{const l=L();document.body.classList.remove("res");$("resBtn").textContent="Resumo";const nx=Math.min(NP-1,Math.max(0,l.cur+d));if(nx!==l.cur)lockCur(l);l.cur=nx;save();paintPoint();window.scrollTo({top:0})};
+$("prevBtn").onclick=()=>go(-1);$("nextBtn").onclick=()=>go(1);
+$("resBtn").onclick=()=>{const on=document.body.classList.toggle("res");$("resBtn").textContent=on?"Voltar":"Resumo";if(on)renderSum();paintPts();window.scrollTo({top:0})};
+document.querySelectorAll("#lev .form input").forEach(inp=>inp.addEventListener("input",()=>{const l=L();l.info[inp.dataset.k]=inp.value;if(inp.dataset.k==="talhao"||inp.dataset.k==="fazenda")matchName(l);save();paintSub()}));
+
+document.querySelectorAll("[data-q]").forEach(t=>t.addEventListener("input",()=>{L()[t.dataset.q]=t.value;save()}));
+function paintFito(){const v=L().fito;document.querySelectorAll("[data-fito]").forEach(b=>b.classList.toggle("on",b.dataset.fito===v))}
+document.querySelectorAll("[data-fito]").forEach(b=>b.onclick=()=>{const l=L();l.fito=l.fito===b.dataset.fito?undefined:b.dataset.fito;save();paintFito()});
+const QS=l=>[["Plantas daninhas",l.dan],["Desenvolvimento e aspecto visual",l.dev],["Estresse hídrico / outros estresses",l.str],["Fitotoxicidade",l.fito==="sim"?"Sim"+(l.fitoD?" – "+l.fitoD:""):l.fito==="nao"?"Não"+(l.fitoD?" – "+l.fitoD:""):(l.fitoD||"")],["Outras observações",l.obs]].filter(q=>q[1]&&String(q[1]).trim());
+let mAct=null;const ask=(t,fn)=>{$("mTxt").textContent=t;mAct=fn;$("modal").classList.add("on")};
+$("mNo").onclick=()=>$("modal").classList.remove("on");
+$("mYes").onclick=()=>{$("modal").classList.remove("on");mAct&&mAct()};
+$("delLev").onclick=()=>ask("Apagar este talhão, todos os pontos e as fotos dele?",()=>{delPhotos(L());D.levs=D.levs.filter(l=>l.id!==D.act);save();showHome();toast("Talhão apagado")});
+$("clearAll").onclick=()=>{if(!D.levs.length)return toast("Não há levantamentos.");ask(`Apagar os ${D.levs.length} levantamentos e as fotos deste celular? Gere e envie o PDF antes.`,()=>{D.levs.forEach(delPhotos);D.levs=[];save();showHome();toast("Levantamentos apagados")})};
+let tt;function toast(m){const e=$("toast");e.textContent=m;e.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("on"),3000)}
+
+/* ---------- ESTANDE ---------- */
+const estDef=()=>({esp:50,lin:5,met:2,cur:0,pts:Array(NP).fill(null)});
+const E=()=>{const l=L();if(!l.est)l.est=estDef();return l.est};
+function estCalc(e){if(!e)return null;const rows=[];const area=e.lin*e.met;if(!(area>0&&e.esp>0))return null;
+  e.pts.forEach((p,i)=>{if(!p||!p.slice(0,e.lin).some(v=>v!=null))return;const n=p.slice(0,e.lin).reduce((a,v)=>a+(v||0),0),pm=n/area;rows.push({i,n,pm,ha:pm*10000/(e.esp/100)})});
+  if(!rows.length)return null;const k=rows.length;return{rows,pm:rows.reduce((a,r)=>a+r.pm,0)/k,ha:rows.reduce((a,r)=>a+r.ha,0)/k}}
+const fint=v=>Math.round(v).toLocaleString("pt-BR");
+const f1=v=>(Math.round(v*10)/10).toLocaleString("pt-BR",{maximumFractionDigits:1});
+function renderEst(){const e=E();
+  document.querySelectorAll("[data-ek]").forEach(i=>{if(document.activeElement!==i)i.value=String(e[i.dataset.ek]).replace(".",",")});
+  $("epts").innerHTML=Array.from({length:NP},(_,i)=>{const p=e.pts[i],v=p&&p.slice(0,e.lin).some(x=>x!=null);return `<button class="ep${i===e.cur?" on":""}${v?" v":""}" data-ep="${i}">${i+1}</button>`}).join("");
+  $("eTitle").textContent="Estande – ponto "+(e.cur+1);
+  const p=e.pts[e.cur]||[];
+  $("elines").innerHTML=Array.from({length:Math.max(0,Math.min(20,e.lin|0))},(_,k)=>`<div class="row"><span class="lb">Linha ${k+1} (${f1(e.met)} m)</span><span class="stp"><button data-ed="-1" data-k="${k}" aria-label="menos">−</button><input inputmode="numeric" data-el="${k}" value="${p[k]==null?"":p[k]}" aria-label="plantas na linha ${k+1}"><button data-ed="1" data-k="${k}" aria-label="mais">+</button><span class="u"></span></span></div>`).join("");
+  renderEstRes()}
+function renderEstRes(){const e=E();
+  [...$("epts").children].forEach((b,i)=>{const p=e.pts[i];b.classList.toggle("v",!!(p&&p.slice(0,e.lin).some(x=>x!=null)))});
+  const c=estCalc(e),cur=c&&c.rows.find(r=>r.i===e.cur);$("eSt").textContent=cur?fint(cur.ha)+" pl/ha":"sem contagem";$("eSt").classList.toggle("ok",!!cur);
+  $("eres").innerHTML=c?`<table class="eres"><thead><tr><th>Ponto</th><th class="n">Plantas</th><th class="n">Pl/m</th><th class="n">Pl/ha</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${r.i+1}</td><td class="n">${r.n}</td><td class="n">${f1(r.pm)}</td><td class="n">${fint(r.ha)}</td></tr>`).join("")}<tr class="avg"><td>Média</td><td></td><td class="n">${f1(c.pm)}</td><td class="n">${fint(c.ha)}</td></tr></tbody></table>`:`<p class="note">Conte as plantas em cada linha. Plantas por hectare = plantas por metro × 10.000 ÷ espaçamento (m).</p>`}
+document.querySelectorAll("[data-ek]").forEach(i=>i.addEventListener("input",()=>{const v=parse(i.value);if(v==null||v<=0)return;const e=E();e[i.dataset.ek]=i.dataset.ek==="lin"?Math.min(20,Math.round(v)):v;save();renderEst()}));
+$("epts").addEventListener("click",ev=>{const b=ev.target.closest("[data-ep]");if(!b)return;E().cur=+b.dataset.ep;save();renderEst()});
+const setLine=(k,v)=>{const e=E();if(!e.pts[e.cur])e.pts[e.cur]=[];e.pts[e.cur][k]=v;save()};
+$("elines").addEventListener("click",ev=>{const b=ev.target.closest("[data-ed]");if(!b)return;const e=E(),k=+b.dataset.k,cur=(e.pts[e.cur]||[])[k]||0;setLine(k,Math.max(0,cur+(+b.dataset.ed)));renderEst()});
+$("elines").addEventListener("input",ev=>{const t=ev.target;if(t.dataset.el==null)return;const v=parse(t.value);setLine(+t.dataset.el,v==null?null:Math.round(v));renderEstRes()});
+
+/* ---------- TALHÕES (KMZ) E MAPA ---------- */
+const FAZ0=[];
+
+let FAZ=FAZ0.slice();
+/* fazendas importadas (guardadas no celular) */
+const FKEY="__fazendas__";
+async function loadFarms(){try{const a=await idb.get(FKEY);FAZ=FAZ0.concat((a||[]).filter(f=>!FAZ0.some(b=>b.f===f.f)));}catch(e){FAZ=FAZ0.slice()}renderFarms()}
+async function saveFarms(){const imp=FAZ.filter(f=>f.imp);try{await idb.put(FKEY,imp)}catch(e){toast("Não foi possível guardar a fazenda neste aparelho.")}}
+function renderFarms(){const el=$("farmList");if(!el)return;el.innerHTML=FAZ.length?FAZ.map((f,k)=>`<div class="frow"><span><b>${esc(f.f)}</b><small>${f.t.length} talhões · ${Math.round(f.t.reduce((a,t)=>a+t.ha,0)).toLocaleString("pt-BR")} ha${f.imp?"":" · já vem no app"}</small></span>${f.imp?`<button class="x" data-delf="${k}">Remover</button>`:""}</div>`).join(""):`<p class="note">Nenhuma fazenda cadastrada.</p>`}
+function dpS(P,eps){const keep=new Set([0,P.length-1]),st=[[0,P.length-1]];while(st.length){const[a,b]=st.pop();if(b-a<2)continue;const[ax,ay]=P[a],[bx,by]=P[b],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);let mi=-1,md=0;for(let i=a+1;i<b;i++){const[px,py]=P[i];const d=L>1e-9?Math.abs(dy*px-dx*py+bx*ay-by*ax)/L:Math.hypot(px-ax,py-ay);if(d>md){md=d;mi=i}}if(md>eps){keep.add(mi);st.push([a,mi],[mi,b])}}return[...keep].sort((x,y)=>x-y)}
+function kmlToFarm(text,fname){const doc=new DOMParser().parseFromString(text,"application/xml");if(doc.getElementsByTagName("parsererror").length)throw new Error("kml inválido");
+  const nmOf=e=>{for(const c of e.children)if(c.localName==="name")return c.textContent.trim();return""};
+  let farm=(doc.getElementsByTagName("Document")[0]&&nmOf(doc.getElementsByTagName("Document")[0]))||"";const fol=doc.getElementsByTagName("Folder")[0];if((!farm||/\.km[lz]$/i.test(farm))&&fol)farm=nmOf(fol)||farm;
+  farm=(farm||fname||"Fazenda").replace(/\.km[lz]$/i,"").replace(/_+$/,"").trim();
+  const out=[];let k=0;for(const pm of doc.getElementsByTagName("Placemark")){const polys=[...pm.getElementsByTagName("outerBoundaryIs")];if(!polys.length)continue;
+    let best=null;for(const ob of polys){const ce=ob.getElementsByTagName("coordinates")[0];if(!ce)continue;let c=ce.textContent.trim().split(/\s+/).map(x=>x.split(",").map(Number)).filter(v=>v.length>=2&&isFinite(v[0])&&isFinite(v[1])).map(v=>[v[0],v[1]]);if(c.length<4)continue;
+      if(c[0][0]!==c[c.length-1][0]||c[0][1]!==c[c.length-1][1])c.push(c[0]);const lat0=c.reduce((a,v)=>a+v[1],0)/c.length,kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;const P=c.map(v=>[v[0]*kx,v[1]*ky]);
+      let ar=0;for(let i=0;i<P.length-1;i++)ar+=P[i][0]*P[i+1][1]-P[i+1][0]*P[i][1];ar=Math.abs(ar)/2;
+      let m=0,md=0;P.forEach((q,i)=>{const d=Math.hypot(q[0]-P[0][0],q[1]-P[0][1]);if(d>md){md=d;m=i}});const k1=dpS(P.slice(0,m+1),1.5),k2=dpS(P.slice(m),1.5).map(i=>i+m);const idx=[...new Set(k1.concat(k2))].sort((x,y)=>x-y);
+      const cand={c:idx.map(i=>[+c[i][0].toFixed(6),+c[i][1].toFixed(6)]),ha:Math.round(ar/1000)/10};if(!best||cand.ha>best.ha)best=cand}
+    if(!best)continue;k++;let n=(nmOf(pm)||("Talhão "+k)).replace(/^TL\s*/i,"TL ");out.push({n,t:n.startsWith("TL ")?n.slice(3):n,ha:best.ha,c:best.c})}
+  if(!out.length)throw new Error("sem polígonos");return{f:farm,t:out,imp:1}}
+async function readKml(file){const buf=new Uint8Array(await file.arrayBuffer()),dec=b=>new TextDecoder().decode(b);
+  if(!(buf[0]===0x50&&buf[1]===0x4b))return dec(buf);
+  const dv=new DataView(buf.buffer);let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("zip");
+  const n=dv.getUint16(e+10,true);let off=dv.getUint32(e+16,true);
+  for(let i=0;i<n;i++){if(dv.getUint32(off,true)!==0x02014b50)break;const meth=dv.getUint16(off+10,true),cs=dv.getUint32(off+20,true),nl=dv.getUint16(off+28,true),el=dv.getUint16(off+30,true),cl=dv.getUint16(off+32,true),lho=dv.getUint32(off+42,true);const name=dec(buf.subarray(off+46,off+46+nl));
+    if(/\.kml$/i.test(name)){const st=lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true),data=buf.slice(st,st+cs);if(meth===0)return dec(data);
+      if(typeof DecompressionStream==="undefined")throw new Error("descompactar");const out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();return dec(new Uint8Array(out))}
+    off+=46+nl+el+cl}throw new Error("sem kml")}
+$("kmzIn").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;toast("Lendo o arquivo…");
+  try{const farm=kmlToFarm(await readKml(f),f.name);const ex=FAZ.findIndex(x=>x.f===farm.f);
+    if(ex>=0&&!FAZ[ex].imp){farm.f=farm.f+" (importada)"}
+    const i2=FAZ.findIndex(x=>x.f===farm.f);if(i2>=0)FAZ[i2]=farm;else FAZ.push(farm);await saveFarms();renderFarms();
+    toast(`Fazenda ${farm.f} importada: ${farm.t.length} talhões`)}
+  catch(x){toast(String(x&&x.message).includes("descompactar")?"Este celular não abre KMZ. Peça o arquivo em KML.":"Não consegui ler este arquivo. Envie um KMZ ou KML com os talhões desenhados.")}});
+$("farmList").addEventListener("click",e=>{const b=e.target.closest("[data-delf]");if(!b)return;const f=FAZ[+b.dataset.delf];ask(`Remover a fazenda ${f.f} deste celular? Os levantamentos já feitos continuam guardados.`,async()=>{FAZ=FAZ.filter(x=>x!==f);await saveFarms();renderFarms();toast("Fazenda removida")})});
+const pip=(x,y,c)=>{let ins=false;for(let i=0,j=c.length-1;i<c.length;j=i++){const xi=c[i][0],yi=c[i][1],xj=c[j][0],yj=c[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins}return ins};
+function findTal(lat,lon){for(const f of FAZ)for(const t of f.t)if(pip(lon,lat,t.c))return{f,t};return null}
+function polyOf(l){if(!l||!l.poly)return null;const f=FAZ.find(f=>f.f===l.poly.f);const t=f&&f.t.find(t=>t.n===l.poly.n);return t?{f,t}:null}
+const norm=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/^tl\s*/i,"").replace(/\s+/g,"").toLowerCase();
+function matchName(l){const tn=norm(l.info.talhao);if(!tn){l.poly=null;return}const fz=norm(l.info.fazenda);
+  for(const f of FAZ){if(fz&&!norm(f.f).includes(fz)&&!fz.includes(norm(f.f)))continue;const t=f.t.find(t=>norm(t.t)===tn||norm(t.n)===tn);if(t){l.poly={f:f.f,n:t.n};return}}l.poly=null}
+function autoTal(l,g){const pt=polyOf(l);
+  if(pt){if(!pip(g.lon,g.lat,pt.t.c)){toast(`Atenção: este ponto está FORA do talhão ${pt.t.n}.`);return true}return false}
+  const r=findTal(g.lat,g.lon);if(!r)return false;
+  l.poly={f:r.f.f,n:r.t.n};l.info.fazenda=r.f.f;l.info.talhao=r.t.t;save();
+  document.querySelectorAll("#lev .form input").forEach(i=>i.value=l.info[i.dataset.k]||"");paintSub();
+  toast(`Talhão ${r.t.n} reconhecido (${r.f.f}, ${String(r.t.ha).replace(".",",")} ha)`);return true}
+$("detBtn").onclick=async()=>{const l=L();$("detBtn").textContent="Buscando GPS…";
+  try{const g=await getGPS();const r=findTal(g.lat,g.lon);
+    if(r){l.poly={f:r.f.f,n:r.t.n};l.info.fazenda=r.f.f;l.info.talhao=r.t.t;save();document.querySelectorAll("#lev .form input").forEach(i=>i.value=l.info[i.dataset.k]||"");paintSub();toast(`Talhão ${r.t.n} reconhecido (${r.f.f})`)}
+    else toast(FAZ.length?"Você não está dentro de nenhum talhão cadastrado.":"Nenhuma fazenda cadastrada no app.")}
+  catch(e){toast(e&&e.code===1?"Permita o acesso à localização para este app.":"Não foi possível pegar o GPS.")}
+  $("detBtn").textContent="Reconhecer talhão pelo GPS"};
+/* projeção local em metros */
+const PJ=(lat0)=>{const kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;return{f:(lon,lat)=>[lon*kx,lat*ky],kx,ky}};
+const MV={on:false,lev:null,farm:null,cx:0,cy:0,s:1,me:null,watch:null,pj:null};
+function farmFor(l){const pt=polyOf(l);if(pt)return pt.f;const fz=norm(l&&l.info.fazenda);return FAZ.find(f=>fz&&norm(f.f)===fz)||FAZ[0]||null}
+function bboxM(cs){let a=1e18,b=1e18,c=-1e18,d=-1e18;cs.forEach(([x,y])=>{const[p,q]=MV.pj.f(x,y);a=Math.min(a,p);b=Math.min(b,q);c=Math.max(c,p);d=Math.max(d,q)});return[a,b,c,d]}
+function fitTo(bb){const W=$("mwrap").clientWidth,H=$("mwrap").clientHeight,pad=30;MV.cx=(bb[0]+bb[2])/2;MV.cy=(bb[1]+bb[3])/2;MV.s=Math.min((W-2*pad)/Math.max(bb[2]-bb[0],20),(H-2*pad)/Math.max(bb[3]-bb[1],20));drawMap()}
+function openMap(l){MV.lev=l;MV.farm=farmFor(l);MV.on=true;$("msheet").classList.add("on");document.body.style.overflow="hidden";
+  const pt=polyOf(l);$("mT").textContent=pt?`${pt.f.f} · ${pt.t.n}`:(MV.farm?MV.farm.f:"Mapa");
+  const allc=MV.farm?MV.farm.t.flatMap(t=>t.c):[];const gps=l?(l.gps||[]).filter(Boolean).map(g=>[g.lon,g.lat]):[];
+  const base=allc.length?allc:gps;const lat0=base.length?base.reduce((a,c)=>a+c[1],0)/base.length:-10;MV.pj=PJ(lat0);
+  requestAnimationFrame(()=>{if(pt)fitTo(bboxM(pt.t.c));else if(allc.length)fitTo(bboxM(allc));else if(gps.length)fitTo(bboxM(gps));else{MV.s=1;drawMap()}});
+  if(navigator.geolocation){try{MV.watch=navigator.geolocation.watchPosition(p=>{MV.me={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};drawMap()},e=>{$("mInfo").textContent=e&&e.code===1?"Permita a localização para ver sua posição.":"Sem sinal de GPS no momento."},{enableHighAccuracy:true,maximumAge:3000,timeout:60000})}catch(e){}}}
+function closeMap(){MV.on=false;$("msheet").classList.remove("on");document.body.style.overflow="";if(MV.watch!=null){try{navigator.geolocation.clearWatch(MV.watch)}catch(e){}MV.watch=null}}
+function scr(lon,lat){const[x,y]=MV.pj.f(lon,lat),W=$("mwrap").clientWidth,H=$("mwrap").clientHeight;return[W/2+(x-MV.cx)*MV.s,H/2-(y-MV.cy)*MV.s]}
+const pathD=c=>c.map((p,i)=>{const[x,y]=scr(p[0],p[1]);return(i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)}).join("")+"Z";
+function drawMap(){if(!MV.on||!MV.pj)return;const svg=$("msvg"),l=MV.lev,pt=polyOf(l);let h="";
+  const cs=getComputedStyle(document.body),ink=cs.color;
+  if(MV.farm)MV.farm.t.forEach(t=>{const on=pt&&pt.t===t;h+=`<path d="${pathD(t.c)}" fill="${on?"#f2b70533":"#2f7a4814"}" stroke="${on?"#d49a00":"#2f7a48"}" stroke-width="${on?3:1.2}"/>`});
+  if(MV.farm&&MV.s>0.02)MV.farm.t.forEach(t=>{const n=t.c.length;let ax=0,ay=0;t.c.forEach(p=>{ax+=p[0];ay+=p[1]});const[x,y]=scr(ax/n,ay/n);h+=`<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" text-anchor="middle" font-size="12" font-weight="700" fill="${ink}" opacity=".75">${esc(t.t)}</text>`});
+  const gp=l?(l.gps||[]).map((g,i)=>g?[i,g]:null).filter(Boolean):[];
+  if(gp.length>1)h+=`<polyline points="${gp.map(([,g])=>scr(g.lon,g.lat).map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#1f5130" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+  gp.forEach(([i,g])=>{const[x,y]=scr(g.lon,g.lat);h+=`<circle cx="${x}" cy="${y}" r="12" fill="#1f5130" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+4.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${i+1}</text>`});
+  let info="Buscando sua posição…";
+  if(MV.me){const[x,y]=scr(MV.me.lon,MV.me.lat),r=Math.max(6,MV.me.acc*MV.s);h+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#1a73e833" stroke="#1a73e8" stroke-width="1"/><circle cx="${x}" cy="${y}" r="8" fill="#1a73e8" stroke="#fff" stroke-width="3"/>`;
+    const r2=findTal(MV.me.lat,MV.me.lon);info=r2?`Você está no talhão ${r2.t.n} (${r2.f.f})`:"Você está fora dos talhões cadastrados";
+    if(pt&&!(r2&&r2.t===pt.t))info+=` · talhão do levantamento: ${pt.t.n}`;info+=` · GPS ±${Math.round(MV.me.acc)} m`}
+  else if(!FAZ.length&&!gp.length)info="Nenhuma fazenda cadastrada e nenhum ponto com GPS.";
+  /* escala */
+  const W=$("mwrap").clientWidth,H=$("mwrap").clientHeight;const target=W*0.25/MV.s;const nice=[10,20,50,100,200,500,1000,2000,5000].find(v=>v>=target)||5000;const px=nice*MV.s;
+  h+=`<g transform="translate(14 ${H-18})"><rect x="-6" y="-16" width="${px+60}" height="26" rx="6" fill="#fffd"/><line x1="0" y1="0" x2="${px}" y2="0" stroke="#13261a" stroke-width="3"/><text x="${px+6}" y="4" font-size="12" fill="#13261a">${nice>=1000?nice/1000+" km":nice+" m"}</text></g>`;
+  h+=`<g transform="translate(26 30)"><circle r="16" fill="#fffd"/><path d="M0 -12 L6 6 L0 2 L-6 6Z" fill="#13261a"/><text y="-17" text-anchor="middle" font-size="10" font-weight="800" fill="#13261a" dy="-1">N</text></g>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=h;$("mInfo").textContent=info}
+/* gestos: arrastar e pinça */
+{const ptrs=new Map();let last=null;const wrap=$("mwrap");
+ const zoomAt=(f,sx,sy)=>{const W=wrap.clientWidth,H=wrap.clientHeight;const mx=MV.cx+(sx-W/2)/MV.s,my=MV.cy-(sy-H/2)/MV.s;MV.s*=f;MV.cx=mx-(sx-W/2)/MV.s;MV.cy=my+(sy-H/2)/MV.s;drawMap()};
+ wrap.addEventListener("pointerdown",e=>{if(e.target.closest(".mctl"))return;wrap.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.offsetX,e.offsetY]);last=null});
+ wrap.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.offsetX,e.offsetY]);
+   if(ptrs.size===1){MV.cx-=(e.offsetX-prev[0])/MV.s;MV.cy+=(e.offsetY-prev[1])/MV.s;drawMap()}
+   else if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(last)zoomAt(d/last,(a[0]+b[0])/2,(a[1]+b[1])/2);last=d}});
+ const up=e=>{ptrs.delete(e.pointerId);last=null};wrap.addEventListener("pointerup",up);wrap.addEventListener("pointercancel",up);
+ wrap.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.deltaY<0?1.2:1/1.2,e.offsetX,e.offsetY)},{passive:false});
+ $("mZi").onclick=()=>zoomAt(1.4,wrap.clientWidth/2,wrap.clientHeight/2);$("mZo").onclick=()=>zoomAt(1/1.4,wrap.clientWidth/2,wrap.clientHeight/2);}
+$("mX").onclick=closeMap;
+$("mFitT").onclick=()=>{const pt=polyOf(MV.lev);if(pt)fitTo(bboxM(pt.t.c));else toast("Este levantamento ainda não tem talhão reconhecido.")};
+$("mFitF").onclick=()=>{if(MV.farm)fitTo(bboxM(MV.farm.t.flatMap(t=>t.c)))};
+$("mMe").onclick=()=>{if(!MV.me)return toast("Aguardando o sinal do GPS…");const[x,y]=MV.pj.f(MV.me.lon,MV.me.lat);MV.cx=x;MV.cy=y;MV.s=Math.max(MV.s,0.6);drawMap()};
+$("mapBtn").onclick=()=>openMap(L());$("mapHome").onclick=()=>openMap(null);
+addEventListener("resize",()=>drawMap());
+
+/* ---------- GPS E FOTOS (funcionam sem internet) ---------- */
+const idb=(()=>{let dbp;const open=()=>dbp||(dbp=new Promise((res,rej)=>{try{const r=indexedDB.open("monit_fotos",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
+  const tx=(m,fn)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction("f",m),q=fn(t.objectStore("f"));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return{put:(k,v)=>tx("readwrite",st=>st.put(v,k)),get:k=>tx("readonly",st=>st.get(k)),del:k=>tx("readwrite",st=>st.delete(k))}})();
+function delPhotos(l){(l&&l.ph||[]).forEach(a=>(a||[]).forEach(id=>idb.del(id).catch(()=>{})))}
+const fc=v=>v.toFixed(6);
+let urls=[];
+async function paintGeo(){const l=L();if(!l)return;const g=(l.gps||[])[l.cur];
+  $("gpsTxt").textContent=g?`${fc(g.lat)}, ${fc(g.lon)} (±${Math.round(g.acc||0)} m)`:"sem localização";$("gpsTxt").classList.toggle("ok",!!g);
+  $("gpsBtn").textContent=g?"Atualizar GPS":"Marcar GPS do ponto";
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];const ids=(l.ph||[])[l.cur]||[],cur=l.cur,lid=l.id;let h="";
+  for(const id of ids){try{const r=await idb.get(id);if(!r)continue;const u=URL.createObjectURL(r.b);urls.push(u);h+=`<div class="th"><img src="${u}" alt="Foto do ponto"><button data-delph="${esc(id)}" aria-label="apagar foto">×</button></div>`}catch(e){}}
+  if(L()&&L().id===lid&&L().cur===cur)$("thumbs").innerHTML=h}
+function getGPS(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("sem gps"));navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}),rej,{enableHighAccuracy:true,timeout:45000,maximumAge:0})})}
+async function markGPS(quiet){const l=L(),cur=l.cur;$("gpsTxt").textContent="buscando sinal do GPS…";$("gpsTxt").classList.remove("ok");
+  try{const g=await getGPS();if(!l.gps)l.gps=[];l.gps[cur]=g;save();if(!autoTal(l,g)&&!quiet)toast("Localização do ponto "+(cur+1)+" salva");}
+  catch(e){if(!quiet)toast(e&&e.code===1?"Permita o acesso à localização para este app.":"Não foi possível pegar o GPS. Tente em local aberto.")}
+  paintGeo();return l.gps&&l.gps[cur]}
+$("gpsBtn").onclick=()=>{if(isLk())return lkMsg();markGPS(false)};
+function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{res(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=rej;im.src=u})}
+async function procPhoto(file,label,g){const im=await loadImg(file),MX=1280,sc=Math.min(1,MX/Math.max(im.naturalWidth,im.naturalHeight));
+  const w=Math.round(im.naturalWidth*sc),h=Math.round(im.naturalHeight*sc),band=Math.round(Math.max(w,h)*0.055);
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h+band;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,w,h+band);c.drawImage(im,0,0,w,h);
+  c.fillStyle="#1f5130";c.fillRect(0,h,w,band);c.fillStyle="#fff";const fs=Math.round(band*0.36);c.font=`600 ${fs}px system-ui,sans-serif`;c.textBaseline="middle";
+  c.fillText(label,Math.round(band*0.3),h+band*0.3,w-band*0.6);c.font=`${fs}px system-ui,sans-serif`;
+  c.fillText((g?`${fc(g.lat)}, ${fc(g.lon)} (±${Math.round(g.acc||0)} m)  ·  `:"sem GPS  ·  ")+new Date().toLocaleString("pt-BR"),Math.round(band*0.3),h+band*0.72,w-band*0.6);
+  const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.72));return{b,w,h:h+band}}
+$("camIn").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(isLk())return lkMsg();const l=L(),cur=l.cur;
+  toast("Salvando a foto…");let g=(l.gps||[])[cur];if(!g){try{g=await markGPS(true)}catch(x){}}
+  try{const label=`${l.info.fazenda||""} · Talhão ${l.info.talhao||"?"} · Ponto ${cur+1}`;const r=await procPhoto(f,label,g);const id="F"+Date.now()+Math.random().toString(36).slice(2,6);
+    await idb.put(id,{b:r.b,w:r.w,h:r.h,lat:g?g.lat:null,lon:g?g.lon:null,t:Date.now()});if(!l.ph)l.ph=[];if(!l.ph[cur])l.ph[cur]=[];l.ph[cur].push(id);save();paintGeo();toast("Foto salva no ponto "+(cur+1))}
+  catch(x){toast("Não foi possível salvar a foto neste aparelho.")}});
+$("thumbs").addEventListener("click",e=>{const b=e.target.closest("[data-delph]");if(!b)return;if(isLk())return lkMsg();ask("Apagar esta foto?",()=>{const l=L(),id=b.dataset.delph;l.ph[l.cur]=(l.ph[l.cur]||[]).filter(x=>x!==id);idb.del(id).catch(()=>{});save();paintGeo()})});
+
+/* ---------- RESUMO EM TEXTO ---------- */
+function txt(){let t=`*RESUMO DO MONITORAMENTO*\nMonitor: ${D.monitor||"-"}\n`;
+  D.levs.forEach(l=>{const n=nVis(l);t+=`\n*${levTitle(l)}*\n${l.info.cultura||""}${l.info.estadio?" ("+l.info.estadio+")":""} – ${br(l.info.data)} – ${n} pontos\n`;
+    const hs=hits(l);if(!hs.length)t+="Sem ocorrências.\n";hs.forEach(([cl,rs])=>{t+=`_${cl}_\n`+rs.map(r=>`• ${nm(PBY[r.i.pid],l)} – ${r.i.est}: ${r.i.tot?fmt(r.s.sum)+" no talhão":val(r.i,r.s)}`).join("\n")+"\n"});const ec=estCalc(l.est);if(ec)t+=`_ESTANDE_ (${f1(l.est.esp)} cm; ${l.est.lin} linhas × ${f1(l.est.met)} m)\n`+ec.rows.map(r=>`• Ponto ${r.i+1}: ${f1(r.pm)} pl/m – ${fint(r.ha)} pl/ha`).join("\n")+`\n*Média: ${f1(ec.pm)} pl/m – ${fint(ec.ha)} pl/ha*\n`;const gp=(l.gps||[]).map((g,i)=>g?`• Ponto ${i+1}: https://maps.google.com/?q=${g.lat.toFixed(6)},${g.lon.toFixed(6)}`:"").filter(Boolean);if(gp.length)t+="_LOCALIZAÇÃO DOS PONTOS_\n"+gp.join("\n")+"\n";QS(l).forEach(([q,v])=>{t+=`${q}: ${v}\n`})});return t+"\n_App desenvolvido por Apoio Pesquisa e Precisão Agronômica_"}
+$("copyAll").onclick=async()=>{if(!D.levs.length)return toast("Não há levantamentos.");try{await navigator.clipboard.writeText(txt());toast("Resumo copiado. Cole no WhatsApp.")}catch(e){toast("Não foi possível copiar neste aparelho.")}};
+
+/* ---------- PDF (gerado no próprio celular, sem internet) ---------- */
+const WIN={"–":"\x96","—":"\x97","•":"\x95","“":"\x93","”":"\x94","‘":"\x91","’":"\x92","…":"\x85","€":"\x80"};
+const pstr=s=>[...String(s)].map(c=>WIN[c]||(c.charCodeAt(0)<256?c:"?")).join("").replace(/[\\()]/g,m=>"\\"+m);
+const cw=c=>"ijlI.,:;!|' ".includes(c)?.28:"ft()[]r-".includes(c)?.33:"mwMW%".includes(c)?.85:/[A-ZÁÉÍÓÚÃÕÇÂÊÔ]/.test(c)?.68:/[0-9]/.test(c)?.556:.52;
+const tw=(s,sz,b)=>[...String(s)].reduce((a,c)=>a+cw(c),0)*sz*(b?1.06:1);
+function fit(s,sz,b,w){s=String(s);if(tw(s,sz,b)<=w)return s;while(s.length>1&&tw(s+"…",sz,b)>w)s=s.slice(0,-1);return s+"…"}
+function wrap(s,sz,w){const out=[];String(s).split(/\n/).forEach(par=>{let line="";par.split(/\s+/).forEach(wd=>{const t=line?line+" "+wd:wd;if(tw(t,sz)>w&&line){out.push(line);line=wd}else line=t});out.push(line)});return out}
+function buildPdf(PH){PH=PH||{};const IMGS=[{bin:atob(LOGO_B64),w:LOGO_W,h:LOGO_H}];
+  const W=595,H=842,M=36,pages=[];let o,y,cur="";
+  const C={g:"0.122 0.318 0.188",g2:"0.184 0.478 0.282",ink:"0.08 0.15 0.10",mu:"0.36 0.42 0.38",soft:"0.91 0.94 0.91",hit:"1 0.953 0.81",y:"0.949 0.718 0.02",w:"1 1 1",ln:"0.8 0.85 0.81"};
+  const T=(x,yy,s,sz,b,c)=>o.push(`BT /${b?"F2":"F1"} ${sz} Tf ${c||C.ink} rg ${x.toFixed(1)} ${yy.toFixed(1)} Td (${pstr(s)}) Tj ET`);
+  const TR=(xr,yy,s,sz,b,c)=>T(xr-tw(s,sz,b),yy,s,sz,b,c);
+  const R=(x,yy,w,h,c)=>o.push(`${c} rg ${x.toFixed(1)} ${yy.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`);
+  const Ln=(x1,y1,x2,y2,c)=>o.push(`${c||C.ln} RG 0.6 w ${x1} ${y1.toFixed(1)} m ${x2} ${y2.toFixed(1)} l S`);
+  const page=()=>{o=[];pages.push(o);R(0,H-54,W,54,C.g);R(0,H-58,W,4,C.y);R(M-4,H-51,64,48,C.w);o.push(`q 58 0 0 ${(58*LOGO_H/LOGO_W).toFixed(1)} ${M-1} ${(H-27-29*LOGO_H/LOGO_W).toFixed(1)} cm /Im1 Do Q`);T(M+74,H-34,"RESUMO DO MONITORAMENTO DE PRAGAS E DOENÇAS",12.5,1,C.w);
+    TR(W-M,H-34,"Monitor: "+(D.monitor||"-"),9,0,C.w);y=H-82;if(cur){T(M,y-4,cur+" (continuação)",9.5,1,C.g2);y-=16}};
+  const need=h=>{if(y-h<M+34)page()};
+  const X={nm:M+8,est:M+200,m:M+370,mx:M+430,f:W-M-8};
+  const head=()=>{R(M,y-16,W-2*M,18,C.g);T(X.nm,y-11,"Praga / doença",8.5,1,C.w);T(X.est,y-11,"Estádio",8.5,1,C.w);TR(X.m,y-11,"Média / total",8.5,1,C.w);TR(X.mx,y-11,"Máx.",8.5,1,C.w);TR(X.f,y-11,"Pontos c/ ocorr.",8.5,1,C.w);y-=20};
+  page();
+  D.levs.forEach((l,k)=>{
+    const n=nVis(l),hs=hits(l),f=l.info;
+    need(110);if(k)y-=8;cur=levTitle(l);
+    R(M,y-24,W-2*M,24,C.soft);R(M,y-24,4,24,C.g2);T(M+12,y-16,levTitle(l),12,1,C.g);y-=36;
+    const info=[["Cultura",(f.cultura||"-")+(f.estadio?"  ·  Estádio "+f.estadio:"")],["Data",br(f.data)||"-"],["Responsável",f.resp||D.monitor||"-"],["Pontos avaliados",String(n)]];
+    info.forEach(([a,b],i)=>{const cx=i%2?M+280:M+8;if(i%2===0&&i)y-=14;T(cx,y,a+":",9,1,C.mu);T(cx+tw(a+": ",9,1)+2,y,fit(b,9,0,200),9,0)});y-=20;
+    if(!n){T(M+8,y,"Nenhum ponto avaliado.",10,0,C.mu);y-=20}
+    else if(!hs.length){R(M,y-18,W-2*M,22,C.hit);T(M+8,y-11,`Nenhuma ocorrência nos ${n} pontos avaliados.`,10,1,C.g);y-=30}
+    else{head();
+      hs.forEach(([cl,rs])=>{need(34);if(y>H-106)head();T(X.nm,y-9,cl,8,1,C.g2);y-=15;
+        rs.forEach(r=>{need(18);if(y>H-106)head();const p=PBY[r.i.pid],u=r.i.pct?" %":"";
+          T(X.nm,y-9,fit(nm(p,l),9.5,0,188),9.5);T(X.est,y-9,fit(r.i.est,9,0,122),9);
+          if(r.i.yn){TR(X.m,y-9,fmt(r.s.m)+" % pontos",9.5,1);TR(X.f,y-9,`${r.s.f} de ${r.s.n}`,9.5)}else if(r.i.pos){TR(X.m,y-9,BMP[r.s.mx]+" (mais alta)",9.5,1);TR(X.f,y-9,r.s.dist,9.5)}else{TR(X.m,y-9,r.i.tot?pval(r.i,r.s.sum):pval(r.i,r.s.m),9.5,1);TR(X.mx,y-9,pval(r.i,r.s.mx),9.5);TR(X.f,y-9,`${r.s.f} de ${r.s.n}`,9.5)}
+          y-=15;Ln(M,y+2,W-M,y+2)})});y-=8}
+    const ec=estCalc(l.est);if(ec){need(60+15*ec.rows.length);T(M+8,y-9,"Estande de plantas",10,1,C.g);T(M+120,y-9,`Espaçamento ${f1(l.est.esp)} cm · ${l.est.lin} linhas × ${f1(l.est.met)} m por ponto`,9,0,C.mu);y-=16;
+      const ex=[M+8,M+130,M+230,M+340];R(M,y-16,W-2*M,18,C.g);T(ex[0],y-11,"Ponto",8.5,1,C.w);TR(ex[1]+40,y-11,"Plantas",8.5,1,C.w);TR(ex[2]+40,y-11,"Plantas/m",8.5,1,C.w);TR(ex[3]+60,y-11,"Plantas/ha",8.5,1,C.w);y-=20;
+      ec.rows.forEach(r=>{T(ex[0],y-9,"Ponto "+(r.i+1),9.5);TR(ex[1]+40,y-9,String(r.n),9.5);TR(ex[2]+40,y-9,f1(r.pm),9.5);TR(ex[3]+60,y-9,fint(r.ha),9.5);y-=15;Ln(M,y+2,W-M,y+2)});
+      R(M,y-14,W-2*M,16,C.soft);T(ex[0],y-9,"Média",9.5,1);TR(ex[2]+40,y-9,f1(ec.pm),9.5,1);TR(ex[3]+60,y-9,fint(ec.ha),9.5,1);y-=24}
+    {const gp=(l.gps||[]).map((g,i)=>g?[i,g]:null).filter(Boolean),pt=polyOf(l);
+     if(gp.length||pt){const MW=300,MH=210;need(MH+34);T(M+8,y-9,"Mapa de caminhamento",10,1,C.g);y-=16;const x0=M,y0=y-MH;
+      let gpm=gp;if(pt){const xs=pt.t.c.map(c=>c[0]),ys=pt.t.c.map(c=>c[1]),mx=(Math.max(...xs)-Math.min(...xs))*0.35,my=(Math.max(...ys)-Math.min(...ys))*0.35;
+        gpm=gp.filter(([,g])=>g.lon>=Math.min(...xs)-mx&&g.lon<=Math.max(...xs)+mx&&g.lat>=Math.min(...ys)-my&&g.lat<=Math.max(...ys)+my)}
+      const offmap=gp.length-gpm.length;
+      const cs=pt?pt.t.c:gp.map(([,g])=>[g.lon,g.lat]);const all=cs.concat(gpm.map(([,g])=>[g.lon,g.lat]));
+      const lat0=all.reduce((a,c)=>a+c[1],0)/all.length,kx=111320*Math.cos(lat0*Math.PI/180),ky=110540;
+      let a1=1e18,b1=1e18,a2=-1e18,b2=-1e18;all.forEach(([lo,la])=>{const X=lo*kx,Y=la*ky;a1=Math.min(a1,X);b1=Math.min(b1,Y);a2=Math.max(a2,X);b2=Math.max(b2,Y)});
+      const pad=14,sc=Math.min((MW-2*pad)/Math.max(a2-a1,30),(MH-2*pad)/Math.max(b2-b1,30)),ox=x0+MW/2-(a1+a2)/2*sc,oy=y0+MH/2-(b1+b2)/2*sc;
+      const P=(lo,la)=>[ox+lo*kx*sc,oy+la*ky*sc];
+      R(x0,y0,MW,MH,"0.97 0.975 0.96");o.push(`${C.ln} RG 0.6 w ${x0} ${y0} ${MW} ${MH} re S`);
+      if(pt){const ring=pt.t.c.map(c=>P(c[0],c[1]));o.push(`0.88 0.93 0.88 rg 0.122 0.318 0.188 RG 1.4 w `+ring.map((q,i)=>`${q[0].toFixed(1)} ${q[1].toFixed(1)} ${i?"l":"m"}`).join(" ")+" h B")}
+      if(gpm.length>1)o.push(`0.122 0.318 0.188 RG 1.2 w [4 3] 0 d `+gpm.map(([,g],i)=>{const q=P(g.lon,g.lat);return `${q[0].toFixed(1)} ${q[1].toFixed(1)} ${i?"l":"m"}`}).join(" ")+" S [] 0 d");
+      const circ=(cx,cy,r)=>{const k=0.5523*r;return `${cx+r} ${cy} m ${cx+r} ${cy+k} ${cx+k} ${cy+r} ${cx} ${cy+r} c ${cx-k} ${cy+r} ${cx-r} ${cy+k} ${cx-r} ${cy} c ${cx-r} ${cy-k} ${cx-k} ${cy-r} ${cx} ${cy-r} c ${cx+k} ${cy-r} ${cx+r} ${cy-k} ${cx+r} ${cy} c`};
+      gpm.forEach(([i,g])=>{const[q0,q1]=P(g.lon,g.lat);const out=pt&&!pip(g.lon,g.lat,pt.t.c);o.push(`${out?"0.75 0.2 0.1":C.g} rg 1 1 1 RG 1 w ${circ(q0,q1,7)} B`);const lb=String(i+1);T(q0-tw(lb,7.5,1)/2,q1-2.6,lb,7.5,1,C.w)});
+      /* norte e escala */
+      const nx=x0+MW-18,ny=y0+MH-30;o.push(`${C.ink} rg ${nx} ${ny+14} m ${nx+5} ${ny} l ${nx} ${ny+4} l ${nx-5} ${ny} l h f`);T(nx-3,ny+17,"N",8,1);
+      const tgt=MW*0.28/sc,nice=[10,20,50,100,200,500,1000,2000,5000].find(v=>v>=tgt)||5000,bl=nice*sc;
+      o.push(`${C.ink} RG 2 w ${x0+10} ${y0+12} m ${x0+10+bl} ${y0+12} l S`);T(x0+14+bl,y0+9,nice>=1000?nice/1000+" km":nice+" m",7.5);
+      /* lado direito */
+      let dist=0;for(let k=1;k<gp.length;k++){const A=gp[k-1][1],B=gp[k][1];dist+=Math.hypot((B.lon-A.lon)*kx,(B.lat-A.lat)*ky)}
+      const rx=x0+MW+16;let ry=y0+MH-12;const line=(a,b)=>{T(rx,ry,a,8.5,1,C.mu);T(rx+tw(a+" ",8.5,1)+2,ry,b,9);ry-=14};
+      if(pt){line("Talhão:",pt.t.n+" ("+pt.f.f+")");line("Área:",String(pt.t.ha).replace(".",",")+" ha")}
+      line("Pontos com GPS:",String(gp.length));if(gp.length>1)line("Caminhamento:",(dist>=1000?(dist/1000).toFixed(2).replace(".",",")+" km":Math.round(dist)+" m"));
+      const fora=pt?gp.filter(([,g])=>!pip(g.lon,g.lat,pt.t.c)).length:0;if(fora)line("Fora do talhão:",fora+" ponto(s)"+(offmap?` (${offmap} longe, fora do mapa)`:" (em vermelho)"));
+      ry-=4;T(rx,ry,"Linha tracejada = ordem de amostragem (P1, P2, P3…).",7.5,0,C.mu);
+      y=y0-10}}
+    const gps=(l.gps||[]).map((g,i)=>g?[i,g]:null).filter(Boolean);
+    if(gps.length){const rows=Math.ceil(gps.length/2);need(30+13*Math.min(rows,4));T(M+8,y-9,"Localização dos pontos",10,1,C.g);y-=18;
+      for(let k=0;k<gps.length;k+=2){need(14);[gps[k],gps[k+1]].forEach((e,c)=>{if(!e)return;const[i,g]=e,x=M+8+c*262;T(x,y-9,"Ponto "+(i+1)+":",9,1,C.mu);T(x+48,y-9,`${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`+(g.acc?`  (±${Math.round(g.acc)} m)`:""),9)});y-=13}y-=6}
+    const fotos=[];(l.ph||[]).forEach((a,i)=>(a||[]).forEach(id=>{if(PH[id])fotos.push([i,PH[id]])}));
+    if(fotos.length){need(40);T(M+8,y-9,"Fotos dos pontos",10,1,C.g);y-=16;const cw2=(W-2*M-12)/2;
+      for(let k=0;k<fotos.length;k+=2){const pair=[fotos[k],fotos[k+1]].filter(Boolean);const hs=pair.map(([,f])=>Math.min(cw2*f.h/f.w,230));const h=Math.max(...hs);need(h+22);
+        pair.forEach(([i,f],c)=>{const x=M+c*(cw2+12),w=Math.min(cw2,230*f.w/f.h),ih=w*f.h/f.w;IMGS.push({bin:f.bin,w:f.w,h:f.h});const nmI="Im"+IMGS.length;
+          o.push(`q ${w.toFixed(1)} 0 0 ${ih.toFixed(1)} ${x.toFixed(1)} ${(y-ih).toFixed(1)} cm /${nmI} Do Q`);T(x,y-ih-11,"Ponto "+(i+1)+(f.lat!=null?`  ·  ${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}`:""),8,0,C.mu)});y-=h+22}}
+    const qs=QS(l);if(qs.length){need(40);T(M+8,y-9,"Quadro de observações",10,1,C.g);y-=18;
+      qs.forEach(([q,v])=>{const ls=wrap(v,9.5,W-2*M-16);need(16+13*ls.length);T(M+8,y-9,q,9,1,C.mu);y-=13;ls.forEach(s=>{T(M+8,y-9,s,9.5);y-=13});y-=5})}
+    y-=6;Ln(M,y,W-M,y,C.g2);y-=10;cur=""});
+  const now=new Date(),stamp=now.toLocaleDateString("pt-BR")+" "+now.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  const foot=wrap("Média = soma dos pontos ÷ pontos avaliados. Doenças em %. Nematoides: total de reboleiras (reb.). Ponteiro (tripes e neonata de frugiperda): cada ponto = 10 plantas (÷10). Posição: B baixeiro, M terço médio, P ponteiro (% dos pontos). /pano = por pano de batida; posturas = por ponto (caminhamento). Gerado em "+stamp,6.8,W-2*M);
+  pages.forEach((p,i)=>{o=p;Ln(M,M+18,W-M,M+18,C.g2);T(M,M+7,"App desenvolvido por Apoio Pesquisa e Precisão Agronômica",8.5,1,C.g);TR(W-M,M+7,`Página ${i+1} de ${pages.length}`,7.5,0,C.mu);foot.forEach((t,k)=>T(M,M-5-k*8,t,6.8,0,C.mu))});
+  const obj=[null,"<< /Type /Catalog /Pages 2 0 R >>",null,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+  const xo=IMGS.map((im,k)=>{obj.push(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bin.length} >>\nstream\n${im.bin}\nendstream`);return `/Im${k+1} ${obj.length-1} 0 R`}).join(" ");
+  const res=`<< /Font << /F1 3 0 R /F2 4 0 R >>${xo?` /XObject << ${xo} >>`:""} >>`;
+  const kids=[];pages.forEach(p=>{const s=p.join("\n");obj.push(`<< /Length ${s.length} >>\nstream\n${s}\nendstream`);obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources ${res} /Contents ${obj.length-1} 0 R >>`);kids.push(obj.length-1)});
+  obj[2]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let out="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";const off=[];
+  for(let i=1;i<obj.length;i++){off[i]=out.length;out+=`${i} 0 obj\n${obj[i]}\nendobj\n`}
+  const xr=out.length;out+=`xref\n0 ${obj.length}\n0000000000 65535 f \n`+off.slice(1).map(v=>String(v).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${obj.length} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
+  const b=new Uint8Array(out.length);for(let i=0;i<out.length;i++)b[i]=out.charCodeAt(i)&255;
+  return new Blob([b],{type:"application/pdf"})}
+const pdfName=()=>{const c=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w-]+/g,"_").replace(/^_|_$/g,"");const f=D.levs[0]?D.levs[0].info:{};return ["Monitoramento",c(f.fazenda),c(D.monitor),br(f.data||today()).replace(/\//g,"-")].filter(Boolean).join("_")+".pdf"};
+
+/* entrega do arquivo: Claude (prévia) → compartilhar (WhatsApp) → salvar no aparelho */
+let DL=null;try{window.claude&&window.claude.use&&window.claude.use("downloads").then(d=>{DL=d}).catch(()=>{})}catch(e){}
+async function deliver(blob,name){
+  if(DL){try{await DL.save({filename:name,data:blob});toast("PDF gerado ✔")}catch(e){const c=e&&e.code;toast(c==="declined"?"Cancelado.":c==="host_unavailable"?"Abra no navegador para salvar o PDF.":"Não foi possível salvar aqui.")}return}
+  const file=new File([blob],name,{type:"application/pdf"});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast("PDF salvo em Downloads")}
+$("pdfBtn").onclick=async()=>{if(!D.levs.length)return toast("Não há levantamentos.");
+  const PH={};const ids=[];D.levs.forEach(l=>(l.ph||[]).forEach(a=>(a||[]).forEach(id=>ids.push(id))));
+  if(ids.length)toast("Preparando as fotos…");
+  for(const id of ids){try{const r=await idb.get(id);if(r&&r.b){const buf=new Uint8Array(await r.b.arrayBuffer());let bin="";for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));PH[id]={bin,w:r.w,h:r.h,lat:r.lat,lon:r.lon}}}catch(e){}}
+  deliver(buildPdf(PH),pdfName())};
+
+/* ---------- GUIA: TELA E FICHA ---------- */
+const foto=(k,alt)=>FOTOS.has(k)?`<img class="ph" src="fotos/${k}.jpg" alt="${esc(alt)}" loading="lazy">`:`<div class="ph no">Foto a incluir</div>`;
+function openGuide(name){const g=GUIA[name];if(!g)return;
+  $("shT").innerHTML=`${esc(name)}<small>${esc(g.c)}</small>`;
+  let h=`<div class="gen">${esc(g.g)}</div>`+g.f.map(([lb,tx,k])=>`<div class="fase">${foto(k,name+" "+lb)}<h4>${esc(lb)}</h4><p>${esc(tx)}</p></div>`).join("");
+  if(g.ins)h+=`<div class="fase"><h4>Ninfas por ínstar</h4><p>Só para visualizar. Na ficha, todas entram como “Ninfa”.</p><div class="ins">${INSTARES.map((t,i)=>`<figure>${foto(g.ins+"-n"+(i+1),name+" ninfa "+t)}<figcaption>${t}</figcaption></figure>`).join("")}</div></div>`;
+  $("shB").innerHTML=h;$("sheet").classList.add("on");$("sheet").scrollTop=0;document.body.style.overflow="hidden"}
+const closeGuide=()=>{$("sheet").classList.remove("on");document.body.style.overflow=""};
+$("shX").onclick=closeGuide;
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-how]");if(b)openGuide(b.dataset.how)});
+$("guiaList").innerHTML=G.map(([cl,ps])=>`<details class="gl"><summary>${esc(cl)}</summary>`+ps.filter(([n])=>GUIA[n]).map(([n])=>`<button class="gi" data-how="${esc(n)}"><span>${esc(n)}<small>${esc(GUIA[n].c)}</small></span><span class="go">›</span></button>`).join("")+`</details>`).join("");
+$("guiaList").addEventListener("click",e=>{const b=e.target.closest("[data-how]");if(b)openGuide(b.dataset.how)});
+$("guiaBtn").onclick=()=>{document.body.className="guia";$("h1").textContent="Guia de identificação";$("sub").textContent="";window.scrollTo({top:0})};
+
+/* ---------- INSTALAÇÃO / OFFLINE ---------- */
+const standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+let bip=null;
+if(!standalone&&/^https?:$/.test(location.protocol)&&!window.claude){$("inst").hidden=false;
+  $("instTxt").textContent=ios?"No Safari, toque em Compartilhar (quadrado com seta) e depois em “Adicionar à Tela de Início”. Abra sempre pelo ícone.":"No Chrome, toque no menu ⋮ e depois em “Instalar app” ou “Adicionar à tela inicial”. Abra sempre pelo ícone."}
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();bip=e;$("instBtn").hidden=false});
+$("instBtn").onclick=async()=>{if(!bip)return;bip.prompt();try{await bip.userChoice}catch(e){}bip=null;$("instBtn").hidden=true};
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&!window.claude){navigator.serviceWorker.register("sw.js").catch(()=>{})}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- CÓDIGO DE ACESSO ---------- */
+const ACESSOS=[{"h":"56a7ee896a9b5c58e447a2622befab1b228d6cb8f6e9f337ac97b4ba8b07331e","n":"José Roberto Pavese"}];
+const ASALT="apoio-monit-v1|";
+async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const ncode=c=>String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function applyAuth(){const a=D.auth;if(!a)return;D.monitor=a.n;$("monitor").value=a.n;$("monitor").readOnly=true;$("monitor").title="Nome ligado ao seu código de acesso";if(document.body.classList.contains("home"))$("sub").textContent=a.n}
+function showGate(msg,err){$("gate").hidden=false;$("gateMsg").textContent=msg||"Digite o seu código de acesso pessoal.";$("gateMsg").classList.toggle("err",!!err);setTimeout(()=>{try{$("gateIn").focus()}catch(e){}},1700)}
+document.getElementById("gateImg").src="data:image/jpeg;base64,"+LOGO_B64;
+$("gateForm").addEventListener("submit",async e=>{e.preventDefault();const c=ncode($("gateIn").value);if(!c)return;
+  let h="";try{h=await sha(ASALT+c)}catch(x){return showGate("Este navegador não permite verificar o código. Abra o app pelo link oficial.",true)}
+  const a=ACESSOS.find(x=>x.h===h);if(!a){$("gateIn").value="";return showGate("Código inválido. Confira e digite de novo.",true)}
+  D.auth={h:a.h,n:a.n};save();$("gate").hidden=true;applyAuth();toast("Bem-vindo, "+a.n.split(" ")[0]+"!")});
+{const a=D.auth&&ACESSOS.find(x=>x.h===D.auth.h);
+ if(!a){if(D.auth){D.auth=null;save();showGate("Seu acesso foi bloqueado. Fale com o responsável técnico da Apoio.",true)}else showGate()}
+ else{D.auth.n=a.n;save();applyAuth()}}
+if(D.act&&L())openLev(D.act);else showHome();
+applyAuth();
+loadFarms();
+}
+</script>
+</body>
+</html>
