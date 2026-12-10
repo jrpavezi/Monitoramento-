@@ -644,7 +644,16 @@ let FAZ=FAZ0.slice();
 const FKEY="__fazendas__";
 async function loadFarms(){try{const a=await idb.get(FKEY);FAZ=FAZ0.concat((a||[]).filter(f=>!FAZ0.some(b=>b.f===f.f)));}catch(e){FAZ=FAZ0.slice()}renderFarms()}
 async function saveFarms(){const imp=FAZ.filter(f=>f.imp);try{await idb.put(FKEY,imp)}catch(e){toast("Não foi possível guardar a fazenda neste aparelho.")}}
-function renderFarms(){const el=$("farmList");if(!el)return;el.innerHTML=FAZ.length?FAZ.map((f,k)=>`<div class="frow"><span><b>${esc(f.f)}</b><small>${f.t.length} talhões · ${Math.round(f.t.reduce((a,t)=>a+t.ha,0)).toLocaleString("pt-BR")} ha${f.imp?"":" · já vem no app"}</small></span>${f.imp?`<button class="x" data-delf="${k}">Remover</button>`:""}</div>`).join(""):`<p class="note">Nenhuma fazenda cadastrada.</p>`}
+let TALF=null;
+function openTal(k){TALF=FAZ[k];if(!TALF)return;const f=TALF,ord=f.t.map((t,i)=>i).sort((a,b)=>String(f.t[a].t).localeCompare(String(f.t[b].t),"pt-BR",{numeric:true}));
+  $("shT").innerHTML=`Talhões · ${esc(f.f)}<small>toque no talhão para trocar o nome</small>`;
+  $("shB").innerHTML=ord.map(i=>`<button class="gi" data-rent="${i}"><span><b>Talhão ${esc(f.t[i].t)}</b><small>${String(f.t[i].ha).replace(".",",")} ha</small></span><span class="go">✎</span></button>`).join("");
+  $("sheet").classList.add("on");$("sheet").scrollTop=0;document.body.style.overflow="hidden"}
+async function renTal(i){const f=TALF,t=f&&f.t[i];if(!t)return;const old=t.t,oldN=t.n;let nv=prompt("Novo nome do talhão (ex.: 12, 12A, Sede):",old);nv=(nv||"").trim().replace(/^(talh[aã]o|tl)\s*/i,"").trim();if(!nv||nv===old)return;
+  if(f.t.some(x=>x!==t&&norm(x.t)===norm(nv)))return toast("Já existe o talhão "+nv+" nesta fazenda. Renomeie aquele antes (ex.: para "+nv+"X).");
+  t.t=nv;t.n=/^TL /.test(oldN)?"TL "+nv:nv;const nN=t.n;D.levs.forEach(l=>{if(l.sent)return;if(l.poly&&l.poly.f===f.f&&l.poly.n===oldN){l.poly.n=nN;l.info.talhao=nv}else if(!l.poly&&l.info.fazenda===f.f&&l.info.talhao===old)l.info.talhao=nv});
+  save();await saveFarms();openTal(FAZ.indexOf(f));toast("Talhão renomeado para "+nv)}
+function renderFarms(){const el=$("farmList");if(!el)return;el.innerHTML=FAZ.length?FAZ.map((f,k)=>`<div class="frow"><span><b>${esc(f.f)}</b><small>${f.t.length} talhões · ${Math.round(f.t.reduce((a,t)=>a+t.ha,0)).toLocaleString("pt-BR")} ha${f.imp?"":" · já vem no app"}</small></span>${f.imp?`<span style="display:flex;gap:6px"><button class="x" style="color:#1f5130" data-talf="${k}">Talhões</button><button class="x" style="color:#1f5130" data-renf="${k}">Renomear</button><button class="x" data-delf="${k}">Remover</button></span>`:""}</div>`).join(""):`<p class="note">Nenhuma fazenda cadastrada.</p>`}
 function dpS(P,eps){const keep=new Set([0,P.length-1]),st=[[0,P.length-1]];while(st.length){const[a,b]=st.pop();if(b-a<2)continue;const[ax,ay]=P[a],[bx,by]=P[b],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);let mi=-1,md=0;for(let i=a+1;i<b;i++){const[px,py]=P[i];const d=L>1e-9?Math.abs(dy*px-dx*py+bx*ay-by*ax)/L:Math.hypot(px-ax,py-ay);if(d>md){md=d;mi=i}}if(md>eps){keep.add(mi);st.push([a,mi],[mi,b])}}return[...keep].sort((x,y)=>x-y)}
 function kmlToFarm(text,fname){const doc=new DOMParser().parseFromString(text,"application/xml");if(doc.getElementsByTagName("parsererror").length)throw new Error("kml inválido");
   const nmOf=e=>{for(const c of e.children)if(c.localName==="name")return c.textContent.trim();return""};
@@ -672,7 +681,10 @@ $("kmzIn").addEventListener("change",async e=>{const f=e.target.files&&e.target.
     const i2=FAZ.findIndex(x=>x.f===farm.f);if(i2>=0)FAZ[i2]=farm;else FAZ.push(farm);await saveFarms();renderFarms();
     toast(`Fazenda ${farm.f} importada: ${farm.t.length} talhões`)}
   catch(x){toast(String(x&&x.message).includes("descompactar")?"Este celular não abre KMZ. Peça o arquivo em KML.":"Não consegui ler este arquivo. Envie um KMZ ou KML com os talhões desenhados.")}});
-$("farmList").addEventListener("click",e=>{const b=e.target.closest("[data-delf]");if(!b)return;const f=FAZ[+b.dataset.delf];ask(`Remover a fazenda ${f.f} deste celular? Os levantamentos já feitos continuam guardados.`,async()=>{FAZ=FAZ.filter(x=>x!==f);await saveFarms();renderFarms();toast("Fazenda removida")})});
+$("farmList").addEventListener("click",async e=>{const tf=e.target.closest("[data-talf]");if(tf){openTal(+tf.dataset.talf);return}const r=e.target.closest("[data-renf]");if(r){const f=FAZ[+r.dataset.renf],old=f.f;let nv=prompt("Novo nome da fazenda:",old);nv=(nv||"").trim();if(!nv||nv===old)return;
+  if(FAZ.some(x=>x!==f&&norm(x.f)===norm(nv)))return toast("Já existe uma fazenda com esse nome.");
+  f.f=nv;D.levs.forEach(l=>{if(!l.sent&&l.info.fazenda===old)l.info.fazenda=nv;if(!l.sent&&l.poly&&l.poly.f===old)l.poly.f=nv});save();await saveFarms();renderFarms();toast("Fazenda renomeada para "+nv);return}
+  const b=e.target.closest("[data-delf]");if(!b)return;const f=FAZ[+b.dataset.delf];ask(`Remover a fazenda ${f.f} deste celular? Os levantamentos já feitos continuam guardados.`,async()=>{FAZ=FAZ.filter(x=>x!==f);await saveFarms();renderFarms();toast("Fazenda removida")})});
 const pip=(x,y,c)=>{let ins=false;for(let i=0,j=c.length-1;i<c.length;j=i++){const xi=c[i][0],yi=c[i][1],xj=c[j][0],yj=c[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins}return ins};
 function findTal(lat,lon){for(const f of FAZ)for(const t of f.t)if(pip(lon,lat,t.c))return{f,t};return null}
 function polyOf(l){if(!l||!l.poly)return null;const f=FAZ.find(f=>f.f===l.poly.f);const t=f&&f.t.find(t=>t.n===l.poly.n);return t?{f,t}:null}
@@ -924,7 +936,7 @@ $("histBtn").onclick=async()=>{if(navigator.onLine===false)return toast("Para bu
     const j=await (await fetch(u)).json();if(!j.ok)throw 0;const L2=j.lista||[];
     $("shB").innerHTML=L2.length?`<p class="note" style="margin-top:0">${adm?"Todos os monitores":"Seus relatórios"} · toque para abrir e reenviar.</p>`+L2.map(g=>`<button class="gi" data-pdf="${esc(g.pdfId)}" data-nome="${esc(g.nome||"relatorio.pdf")}"><span>${esc(g.fazendas.filter(Boolean).join(", ")||"Sem fazenda")} · ${esc(g.datas.join(", "))}<small>${g.talhoes.length} talhão(ões): ${esc(g.talhoes.filter(Boolean).join(", "))}${adm?" · "+esc(g.monitor||""):""}</small></span><span class="go">›</span></button>`).join(""):`<p class="empty">Nenhum relatório encontrado no Drive.</p>`}
   catch(e){$("shB").innerHTML=`<p class="empty">Não foi possível buscar agora. Verifique a internet e tente de novo.</p>`}};
-$("shB").addEventListener("click",async e=>{const b=e.target.closest("[data-pdf]");if(b){b.querySelector("small").textContent="Baixando…";
+$("shB").addEventListener("click",async e=>{const rt=e.target.closest("[data-rent]");if(rt){renTal(+rt.dataset.rent);return}const b=e.target.closest("[data-pdf]");if(b){b.querySelector("small").textContent="Baixando…";
     try{const j=await (await fetch(`${NUVEM_URL}?token=${encodeURIComponent(NUVEM_TOKEN)}&acao=pdf&pdfId=${encodeURIComponent(b.dataset.pdf)}`)).json();if(!j.ok)throw 0;
       const bin=atob(j.pdf),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);histPdf={blob:new Blob([u8],{type:"application/pdf"}),nome:j.nome||b.dataset.nome};
       b.outerHTML=`<div class="card" style="margin:6px 0"><b>${esc(histPdf.nome)}</b><button class="btn acc" id="histSend" style="margin-top:8px">Enviar / salvar este PDF</button></div>`}
