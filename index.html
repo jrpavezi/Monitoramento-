@@ -119,6 +119,9 @@ body.locked #list .stp button,body.locked #list .bmp button,body.locked #zeroBtn
 body.locked #list .stp input{background:var(--bg);color:var(--mute)}
 .pt.lk::before{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:10px;height:3px;border-radius:2px;background:#fff9}
 .frow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.frow:last-child{border-bottom:0}.frow b{display:block}.frow small{color:var(--mute);font-size:13px}.frow .x{margin-left:auto;border:0;background:none;color:#b42318;font-weight:700;min-height:40px;padding:0 6px}
+.cloud{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600;color:var(--g2)}.cloud .btn{width:auto;flex:none;min-height:38px;font-size:13px;margin-left:auto}.cloud.wait{background:var(--hit);color:var(--hitink)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}.seg button{border:0;background:none;border-radius:8px;min-height:40px;font-size:14px;font-weight:700;color:var(--mute)}.seg button.on{background:var(--g);color:#fff}
+.dateh{font-size:13px;font-weight:800;color:var(--mute);margin:12px 2px 6px;text-transform:none}.sent{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--g2);margin-left:4px}
 .georow2{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
 .msheet{position:fixed;inset:0;z-index:12;background:var(--bg);display:none;flex-direction:column}
 .msheet.on{display:flex}
@@ -217,15 +220,23 @@ body.guia #guia{display:block}body.guia .back{display:block}
     <label class="btn" for="kmzIn" style="display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer">Importar fazenda (KMZ ou KML)</label><input type="file" id="kmzIn" hidden>
   </div>
   <button class="btn" id="mapHome" style="margin-top:10px">Mapa da fazenda</button>
+  <button class="btn" id="histBtn" style="margin-top:10px" hidden>Buscar relatórios anteriores (Drive)</button>
   <button class="btn" id="guiaBtn" style="margin-top:10px">Guia de identificação (pragas e doenças)</button>
   <h2>Ao terminar o dia</h2>
   <div class="stack">
+    <div class="card" style="margin:0">
+      <b style="display:block;margin-bottom:8px">Quais levantamentos enviar?</b>
+      <div class="seg" id="selSeg"><button data-sel="novos" class="on">Novos</button><button data-sel="data">Escolher data</button><button data-sel="todos">Todos</button></div>
+      <input class="t" type="date" id="selDate" hidden style="margin-top:8px">
+      <p class="note" id="selInfo" style="margin:8px 0 0"></p>
+    </div>
+    <div class="cloud" id="cloudBox" hidden><span id="cloudSt"></span><button class="btn" id="cloudGo">Enviar agora</button></div>
     <button class="btn acc" id="pdfBtn">Gerar PDF do resumo</button>
     <button class="btn" id="copyAll">Copiar resumo em texto (WhatsApp)</button>
-    <button class="btn del" id="clearAll">Apagar todos os levantamentos</button>
+    <button class="btn del" id="clearAll">Apagar todo o histórico do celular</button>
   </div>
   <p class="credit">App desenvolvido por Apoio Pesquisa e Precisão Agronômica</p>
-  <p class="note">Os dados ficam guardados no celular, mesmo sem internet e mesmo se fechar o app, até você apagar. O PDF traz, para cada talhão, só o que foi encontrado: média por ponto (nos nematoides, o total de reboleiras), valor máximo e em quantos pontos apareceu.</p>
+  <p class="note">O PDF sai só com os levantamentos escolhidos acima (por padrão, os de hoje). Ao gerar o PDF, uma cópia vai para o Google Drive do responsável; depois que o Drive confirma, os levantamentos antigos saem do celular e fica só o último relatório. O PDF traz, para cada talhão, só o que foi encontrado: média por ponto (nos nematoides, o total de reboleiras), valor máximo e em quantos pontos apareceu.</p>
 </div>
 
 <!-- ============ TALHÃO ============ -->
@@ -545,8 +556,18 @@ function openLev(id){D.act=id;save();const l=L();document.body.className="lev";
 function renderHome(){
   $("monitor").value=D.monitor||"";
   $("levH").textContent=D.levs.length?`Levantamentos (${D.levs.length})`:"Levantamentos";
-  $("levList").innerHTML=D.levs.length?D.levs.map(l=>{const n=nVis(l),h=hits(l).reduce((a,[,r])=>a+r.length,0);
-    return `<button class="levc" data-open="${esc(l.id)}"><span><span class="ti">${esc(levTitle(l))}</span><br><span class="me">${esc(br(l.info.data))} · ${n} ${n===1?"ponto":"pontos"}${h?` <span class="badge">${h} ocorrência${h>1?"s":""}</span>`:""}</span></span><span class="go">›</span></button>`}).join(""):`<p class="empty">Nenhum talhão ainda. Toque em “+ Novo talhão” para começar.</p>`}
+  const card=l=>{const n=nVis(l),h=hits(l).reduce((a,[,r])=>a+r.length,0);
+    return `<button class="levc" data-open="${esc(l.id)}"><span><span class="ti">${esc(levTitle(l))}</span><br><span class="me">${n} ${n===1?"ponto":"pontos"}${h?` <span class="badge">${h} ocorrência${h>1?"s":""}</span>`:""}${l.sent?` <span class="sent">Enviado ${esc(br(l.sent).slice(0,5))}</span>`:""}${l.cloud?` <span class="sent">☁ Drive</span>`:""}</span></span><span class="go">›</span></button>`};
+  const groups={};D.levs.forEach(l=>{const d=l.info.data||"";(groups[d]=groups[d]||[]).push(l)});
+  const ds=Object.keys(groups).sort().reverse();
+  $("levList").innerHTML=D.levs.length?ds.map(d=>`<div class="dateh">${d===today()?"Hoje · ":""}${esc(br(d)||"Sem data")} (${groups[d].length})</div>`+groups[d].map(card).join("")).join(""):`<p class="empty">Nenhum talhão ainda. Toque em “+ Novo talhão” para começar.</p>`;
+  renderSel()}
+/* ---------- SELEÇÃO DO QUE ENVIAR ---------- */
+let SELM="novos";
+function selLevs(){if(SELM==="todos")return D.levs.slice();if(SELM==="novos")return D.levs.filter(l=>!l.sent);const d=$("selDate").value||today();return D.levs.filter(l=>(l.info.data||"")===d)}
+function renderSel(){const lv=selLevs();document.querySelectorAll("#selSeg button").forEach(b=>b.classList.toggle("on",b.dataset.sel===SELM));$("selDate").hidden=SELM!=="data";
+  const lab=SELM==="todos"?"de todo o histórico":SELM==="novos"?"novo(s), ainda não enviado(s),":`de ${br($("selDate").value||today())}`;
+  $("selInfo").textContent=lv.length?`${lv.length} talhão(ões) ${lab} vão no relatório.`:SELM==="novos"?"Nenhum talhão novo. Os já enviados ficam no histórico (use Escolher data ou Todos para reenviar).":`Nenhum levantamento ${lab}.`}
 function paintPts(){const l=L();[...ptsEl.children].forEach((b,i)=>{b.classList.toggle("lk",!!(l.lock&&l.lock[i]));b.classList.toggle("on",i===l.cur&&!document.body.classList.contains("res"));b.classList.toggle("v",l.vis[i])})}
 function paintSt(){const l=L(),v=l.vis[l.cur],lk=isLk(l);$("ptSt").textContent=lk?"concluído · travado":v?"avaliado":"não avaliado";$("ptSt").classList.toggle("ok",v);document.body.classList.toggle("locked",lk);Object.values(INP).forEach(i=>i.readOnly=lk);document.querySelectorAll("#list input[data-name]").forEach(i=>i.readOnly=lk);$("lkBan").hidden=!lk;paintPts()}
 function paintPoint(){const l=L();$("ptTitle").textContent="Ponto "+(l.cur+1);paintGeo();
@@ -587,7 +608,7 @@ let mAct=null;const ask=(t,fn)=>{$("mTxt").textContent=t;mAct=fn;$("modal").clas
 $("mNo").onclick=()=>$("modal").classList.remove("on");
 $("mYes").onclick=()=>{$("modal").classList.remove("on");mAct&&mAct()};
 $("delLev").onclick=()=>ask("Apagar este talhão, todos os pontos e as fotos dele?",()=>{delPhotos(L());D.levs=D.levs.filter(l=>l.id!==D.act);save();showHome();toast("Talhão apagado")});
-$("clearAll").onclick=()=>{if(!D.levs.length)return toast("Não há levantamentos.");ask(`Apagar os ${D.levs.length} levantamentos e as fotos deste celular? Gere e envie o PDF antes.`,()=>{D.levs.forEach(delPhotos);D.levs=[];save();showHome();toast("Levantamentos apagados")})};
+$("clearAll").onclick=()=>{if(!D.levs.length)return toast("Não há levantamentos.");ask(`Apagar TODO o histórico (${D.levs.length} levantamentos e fotos) deste celular? Isso não pode ser desfeito.`,()=>{D.levs.forEach(delPhotos);D.levs=[];save();showHome();toast("Levantamentos apagados")})};
 let tt;function toast(m){const e=$("toast");e.textContent=m;e.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("on"),3000)}
 
 /* ---------- ESTANDE ---------- */
@@ -754,10 +775,10 @@ $("camIn").addEventListener("change",async e=>{const f=e.target.files&&e.target.
 $("thumbs").addEventListener("click",e=>{const b=e.target.closest("[data-delph]");if(!b)return;if(isLk())return lkMsg();ask("Apagar esta foto?",()=>{const l=L(),id=b.dataset.delph;l.ph[l.cur]=(l.ph[l.cur]||[]).filter(x=>x!==id);idb.del(id).catch(()=>{});save();paintGeo()})});
 
 /* ---------- RESUMO EM TEXTO ---------- */
-function txt(){let t=`*RESUMO DO MONITORAMENTO*\nMonitor: ${D.monitor||"-"}\n`;
-  D.levs.forEach(l=>{const n=nVis(l);t+=`\n*${levTitle(l)}*\n${l.info.cultura||""}${l.info.estadio?" ("+l.info.estadio+")":""} – ${br(l.info.data)} – ${n} pontos\n`;
+function txt(LV){LV=LV||D.levs;let t=`*RESUMO DO MONITORAMENTO*\nMonitor: ${D.monitor||"-"}\n`;
+  LV.forEach(l=>{const n=nVis(l);t+=`\n*${levTitle(l)}*\n${l.info.cultura||""}${l.info.estadio?" ("+l.info.estadio+")":""} – ${br(l.info.data)} – ${n} pontos\n`;
     const hs=hits(l);if(!hs.length)t+="Sem ocorrências.\n";hs.forEach(([cl,rs])=>{t+=`_${cl}_\n`+rs.map(r=>`• ${nm(PBY[r.i.pid],l)} – ${r.i.est}: ${r.i.tot?fmt(r.s.sum)+" no talhão":val(r.i,r.s)}`).join("\n")+"\n"});const ec=estCalc(l.est);if(ec)t+=`_ESTANDE_ (${f1(l.est.esp)} cm; ${l.est.lin} linhas × ${f1(l.est.met)} m)\n`+ec.rows.map(r=>`• Ponto ${r.i+1}: ${f1(r.pm)} pl/m – ${fint(r.ha)} pl/ha`).join("\n")+`\n*Média: ${f1(ec.pm)} pl/m – ${fint(ec.ha)} pl/ha*\n`;const gp=(l.gps||[]).map((g,i)=>g?`• Ponto ${i+1}: https://maps.google.com/?q=${g.lat.toFixed(6)},${g.lon.toFixed(6)}`:"").filter(Boolean);if(gp.length)t+="_LOCALIZAÇÃO DOS PONTOS_\n"+gp.join("\n")+"\n";QS(l).forEach(([q,v])=>{t+=`${q}: ${v}\n`})});return t+"\n_App desenvolvido por Apoio Pesquisa e Precisão Agronômica_"}
-$("copyAll").onclick=async()=>{if(!D.levs.length)return toast("Não há levantamentos.");try{await navigator.clipboard.writeText(txt());toast("Resumo copiado. Cole no WhatsApp.")}catch(e){toast("Não foi possível copiar neste aparelho.")}};
+$("copyAll").onclick=async()=>{const LV=selLevs();if(!LV.length)return toast("Não há levantamentos nesse período.");try{await navigator.clipboard.writeText(txt(LV));markSent(LV);toast("Resumo copiado. Cole no WhatsApp.")}catch(e){toast("Não foi possível copiar neste aparelho.")}};
 
 /* ---------- PDF (gerado no próprio celular, sem internet) ---------- */
 const WIN={"–":"\x96","—":"\x97","•":"\x95","“":"\x93","”":"\x94","‘":"\x91","’":"\x92","…":"\x85","€":"\x80"};
@@ -766,7 +787,7 @@ const cw=c=>"ijlI.,:;!|' ".includes(c)?.28:"ft()[]r-".includes(c)?.33:"mwMW%".in
 const tw=(s,sz,b)=>[...String(s)].reduce((a,c)=>a+cw(c),0)*sz*(b?1.06:1);
 function fit(s,sz,b,w){s=String(s);if(tw(s,sz,b)<=w)return s;while(s.length>1&&tw(s+"…",sz,b)>w)s=s.slice(0,-1);return s+"…"}
 function wrap(s,sz,w){const out=[];String(s).split(/\n/).forEach(par=>{let line="";par.split(/\s+/).forEach(wd=>{const t=line?line+" "+wd:wd;if(tw(t,sz)>w&&line){out.push(line);line=wd}else line=t});out.push(line)});return out}
-function buildPdf(PH){PH=PH||{};const IMGS=[{bin:atob(LOGO_B64),w:LOGO_W,h:LOGO_H}];
+function buildPdf(PH,LV){PH=PH||{};LV=LV||D.levs;const IMGS=[{bin:atob(LOGO_B64),w:LOGO_W,h:LOGO_H}];
   const W=595,H=842,M=36,pages=[];let o,y,cur="";
   const C={g:"0.122 0.318 0.188",g2:"0.184 0.478 0.282",ink:"0.08 0.15 0.10",mu:"0.36 0.42 0.38",soft:"0.91 0.94 0.91",hit:"1 0.953 0.81",y:"0.949 0.718 0.02",w:"1 1 1",ln:"0.8 0.85 0.81"};
   const T=(x,yy,s,sz,b,c)=>o.push(`BT /${b?"F2":"F1"} ${sz} Tf ${c||C.ink} rg ${x.toFixed(1)} ${yy.toFixed(1)} Td (${pstr(s)}) Tj ET`);
@@ -779,7 +800,7 @@ function buildPdf(PH){PH=PH||{};const IMGS=[{bin:atob(LOGO_B64),w:LOGO_W,h:LOGO_
   const X={nm:M+8,est:M+200,m:M+370,mx:M+430,f:W-M-8};
   const head=()=>{R(M,y-16,W-2*M,18,C.g);T(X.nm,y-11,"Praga / doença",8.5,1,C.w);T(X.est,y-11,"Estádio",8.5,1,C.w);TR(X.m,y-11,"Média / total",8.5,1,C.w);TR(X.mx,y-11,"Máx.",8.5,1,C.w);TR(X.f,y-11,"Pontos c/ ocorr.",8.5,1,C.w);y-=20};
   page();
-  D.levs.forEach((l,k)=>{
+  LV.forEach((l,k)=>{
     const n=nVis(l),hs=hits(l),f=l.info;
     need(110);if(k)y-=8;cur=levTitle(l);
     R(M,y-24,W-2*M,24,C.soft);R(M,y-24,4,24,C.g2);T(M+12,y-16,levTitle(l),12,1,C.g);y-=36;
@@ -848,20 +869,72 @@ function buildPdf(PH){PH=PH||{};const IMGS=[{bin:atob(LOGO_B64),w:LOGO_W,h:LOGO_
   const xr=out.length;out+=`xref\n0 ${obj.length}\n0000000000 65535 f \n`+off.slice(1).map(v=>String(v).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<< /Size ${obj.length} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
   const b=new Uint8Array(out.length);for(let i=0;i<out.length;i++)b[i]=out.charCodeAt(i)&255;
   return new Blob([b],{type:"application/pdf"})}
-const pdfName=()=>{const c=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w-]+/g,"_").replace(/^_|_$/g,"");const f=D.levs[0]?D.levs[0].info:{};return ["Monitoramento",c(f.fazenda),c(D.monitor),br(f.data||today()).replace(/\//g,"-")].filter(Boolean).join("_")+".pdf"};
+const pdfName=(LV)=>{const c=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w-]+/g,"_").replace(/^_|_$/g,"");const f=(LV&&LV[0])?LV[0].info:(D.levs[0]?D.levs[0].info:{});return ["Monitoramento",c(f.fazenda),c(D.monitor),br(f.data||today()).replace(/\//g,"-"),(()=>{const n=new Date();return String(n.getHours()).padStart(2,"0")+"h"+String(n.getMinutes()).padStart(2,"0")})()].filter(Boolean).join("_")+".pdf"};
 
 /* entrega do arquivo: Claude (prévia) → compartilhar (WhatsApp) → salvar no aparelho */
 let DL=null;try{window.claude&&window.claude.use&&window.claude.use("downloads").then(d=>{DL=d}).catch(()=>{})}catch(e){}
 async function deliver(blob,name){
-  if(DL){try{await DL.save({filename:name,data:blob});toast("PDF gerado ✔")}catch(e){const c=e&&e.code;toast(c==="declined"?"Cancelado.":c==="host_unavailable"?"Abra no navegador para salvar o PDF.":"Não foi possível salvar aqui.")}return}
+  if(DL){try{await DL.save({filename:name,data:blob});toast("PDF gerado ✔");return true}catch(e){const c=e&&e.code;toast(c==="declined"?"Cancelado.":c==="host_unavailable"?"Abra no navegador para salvar o PDF.":"Não foi possível salvar aqui.")}return false}
   const file=new File([blob],name,{type:"application/pdf"});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==="AbortError")return}
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast("PDF salvo em Downloads")}
-$("pdfBtn").onclick=async()=>{if(!D.levs.length)return toast("Não há levantamentos.");
-  const PH={};const ids=[];D.levs.forEach(l=>(l.ph||[]).forEach(a=>(a||[]).forEach(id=>ids.push(id))));
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e&&e.name==="AbortError")return false}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);toast("PDF salvo em Downloads");return true}
+$("pdfBtn").onclick=async()=>{const LV=selLevs();if(!LV.length)return toast(SELM==="novos"?"Nenhum talhão novo desde o último relatório. Para reenviar, use Escolher data ou Todos.":"Não há levantamentos nesse período. Escolha outra data ou Todos.");
+  const PH={};const ids=[];LV.forEach(l=>(l.ph||[]).forEach(a=>(a||[]).forEach(id=>ids.push(id))));
   if(ids.length)toast("Preparando as fotos…");
   for(const id of ids){try{const r=await idb.get(id);if(r&&r.b){const buf=new Uint8Array(await r.b.arrayBuffer());let bin="";for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));PH[id]={bin,w:r.w,h:r.h,lat:r.lat,lon:r.lon}}}catch(e){}}
-  deliver(buildPdf(PH),pdfName())};
+  const blob=buildPdf(PH,LV),nm=pdfName(LV);if(NUVEM_URL)enqueue(blob,nm,LV);
+  markSent(LV);await deliver(blob,nm)};
+/* ---------- NUVEM (Google Drive do responsável) ---------- */
+const NUVEM_URL="";
+const NUVEM_TOKEN="J8wuiuEDIulzHsQdWEsqHE9MSGzpBtC8";
+const QKEY="__fila_nuvem__";
+const unid=i=>i.pos?"posição mais alta":i.yn?"% dos pontos":i.tot?"reboleiras (total)":i.pct?"%":(i.un||"").trim().replace(/^\//,"por ")||"por ponto";
+function payloadLev(l){const ec=estCalc(l.est),pt=polyOf(l),g=(l.gps||[]).find(Boolean),q=Object.fromEntries(QS(l));
+  const linhas=[];hits(l).forEach(([cl,rs])=>rs.forEach(r=>{const i=r.i,st=r.s;linhas.push({classe:cl,praga:nm(PBY[i.pid],l),fase:i.est,
+    valor:i.pos?BMP[st.mx]:i.yn?Math.round(st.m*10)/10:i.tot?st.sum:Math.round(st.m*100)/100,unidade:unid(i),max:i.pos?st.dist:i.yn?"":Math.round(st.mx*100)/100,freq:i.pos?"":`${st.f} de ${st.n}`})}));
+  return{id:l.id,data:br(l.info.data),fazenda:l.info.fazenda||"",talhao:l.info.talhao||"",area:pt?pt.t.ha:"",cultura:l.info.cultura||"",estadio:l.info.estadio||"",pontos:nVis(l),
+    estande:ec?Math.round(ec.ha):"",lat:g?g.lat:"",lon:g?g.lon:"",daninhas:q["Plantas daninhas"]||"",desenvolvimento:q["Desenvolvimento e aspecto visual"]||"",estresse:q["Estresse hídrico / outros estresses"]||"",fito:q["Fitotoxicidade"]||"",obs:q["Outras observações"]||"",linhas}}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(blob)});
+async function getQ(){try{return(await idb.get(QKEY))||[]}catch(e){return[]}}
+async function putQ(q){try{await idb.put(QKEY,q)}catch(e){}}
+async function enqueue(blob,name,LV){try{const body=JSON.stringify({token:NUVEM_TOKEN,monitor:D.monitor||"",fazenda:(LV[0]&&LV[0].info.fazenda)||"",pdfName:name,pdf:await b64(blob),levs:LV.map(payloadLev),raw:LV.map(l=>JSON.parse(JSON.stringify(l)))});
+  const q=await getQ();q.push({id:"Q"+Date.now(),levIds:LV.map(l=>l.id),body});await putQ(q);paintCloud();sendQ()}catch(e){toast("Não foi possível preparar o envio para o Drive.")}}
+let sending=false;
+async function sendQ(){if(!NUVEM_URL||sending)return;const q=await getQ();if(!q.length){paintCloud();return}if(navigator.onLine===false){paintCloud();return}
+  sending=true;paintCloud("enviando");let ok=0;
+  for(const job of q.slice()){try{const r=await fetch(NUVEM_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:job.body});const j=await r.json();
+      if(j&&j.ok){const cur=await getQ();await putQ(cur.filter(x=>x.id!==job.id));job.levIds.forEach(id=>{const l=D.levs.find(x=>x.id===id);if(l)l.cloud=today()});save();ok++;await limparCelular(job.levIds)}
+      else break}catch(e){break}}
+  sending=false;if(ok)toast(ok>1?`${ok} relatórios salvos no Google Drive ✔`:"Relatório salvo no Google Drive ✔");if(document.body.classList.contains("home"))renderHome();paintCloud()}
+/* depois que o Drive confirma, fica no celular só o último relatório, os de hoje e o que ainda não subiu */
+async function limparCelular(ultimos){const q=await getQ(),pend=new Set(q.flatMap(x=>x.levIds));const hoje=today();
+  const fora=D.levs.filter(l=>l.cloud&&!ultimos.includes(l.id)&&!pend.has(l.id)&&(l.info.data||"")!==hoje&&l.id!==D.act);
+  if(!fora.length)return;fora.forEach(delPhotos);const ids=new Set(fora.map(l=>l.id));D.levs=D.levs.filter(l=>!ids.has(l.id));save();
+  toast(`${fora.length} levantamento(s) antigo(s) já salvos no Drive foram tirados do celular.`)}
+async function paintCloud(st){const box=$("cloudBox");$("histBtn").hidden=!NUVEM_URL;if(!NUVEM_URL){box.hidden=true;return}box.hidden=false;const q=await getQ();
+  box.classList.toggle("wait",!!q.length);
+  $("cloudSt").textContent=st==="enviando"?"☁ Enviando para o Google Drive…":q.length?`☁ ${q.length} relatório(s) aguardando internet para ir ao Drive`:"☁ Tudo salvo no Google Drive";
+  $("cloudGo").hidden=!q.length||st==="enviando"}
+/* ---------- BUSCAR RELATÓRIOS ANTERIORES (só leitura) ---------- */
+const ADMINS=["José Roberto Pavezi"];
+let histPdf=null;
+$("histBtn").onclick=async()=>{if(navigator.onLine===false)return toast("Para buscar relatórios antigos é preciso internet.");
+  $("shT").innerHTML="Relatórios anteriores<small>guardados no Google Drive · só para consulta e reenvio</small>";$("shB").innerHTML=`<p class="empty">Buscando no Drive…</p>`;$("sheet").classList.add("on");document.body.style.overflow="hidden";
+  try{const adm=ADMINS.includes(D.monitor);const u=`${NUVEM_URL}?token=${encodeURIComponent(NUVEM_TOKEN)}&acao=listar&monitor=${encodeURIComponent(D.monitor||"")}&todos=${adm?1:0}`;
+    const j=await (await fetch(u)).json();if(!j.ok)throw 0;const L2=j.lista||[];
+    $("shB").innerHTML=L2.length?`<p class="note" style="margin-top:0">${adm?"Todos os monitores":"Seus relatórios"} · toque para abrir e reenviar.</p>`+L2.map(g=>`<button class="gi" data-pdf="${esc(g.pdfId)}" data-nome="${esc(g.nome||"relatorio.pdf")}"><span>${esc(g.fazendas.filter(Boolean).join(", ")||"Sem fazenda")} · ${esc(g.datas.join(", "))}<small>${g.talhoes.length} talhão(ões): ${esc(g.talhoes.filter(Boolean).join(", "))}${adm?" · "+esc(g.monitor||""):""}</small></span><span class="go">›</span></button>`).join(""):`<p class="empty">Nenhum relatório encontrado no Drive.</p>`}
+  catch(e){$("shB").innerHTML=`<p class="empty">Não foi possível buscar agora. Verifique a internet e tente de novo.</p>`}};
+$("shB").addEventListener("click",async e=>{const b=e.target.closest("[data-pdf]");if(b){b.querySelector("small").textContent="Baixando…";
+    try{const j=await (await fetch(`${NUVEM_URL}?token=${encodeURIComponent(NUVEM_TOKEN)}&acao=pdf&pdfId=${encodeURIComponent(b.dataset.pdf)}`)).json();if(!j.ok)throw 0;
+      const bin=atob(j.pdf),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);histPdf={blob:new Blob([u8],{type:"application/pdf"}),nome:j.nome||b.dataset.nome};
+      b.outerHTML=`<div class="card" style="margin:6px 0"><b>${esc(histPdf.nome)}</b><button class="btn acc" id="histSend" style="margin-top:8px">Enviar / salvar este PDF</button></div>`}
+    catch(x){b.querySelector("small").textContent="Não foi possível baixar. Tente de novo."}return}
+  if(e.target.id==="histSend"&&histPdf)deliver(histPdf.blob,histPdf.nome)});
+$("cloudGo").onclick=()=>{if(navigator.onLine===false)return toast("Sem internet agora. O envio será automático quando houver sinal.");sendQ()};
+addEventListener("online",()=>sendQ());setInterval(()=>sendQ(),120000);
+function markSent(LV){const d=today();LV.forEach(l=>l.sent=d);save();renderHome()}
+document.querySelectorAll("#selSeg button").forEach(b=>b.onclick=()=>{SELM=b.dataset.sel;if(SELM==="data"&&!$("selDate").value)$("selDate").value=today();renderSel()});
+$("selDate").addEventListener("input",renderSel);
 
 /* ---------- GUIA: TELA E FICHA ---------- */
 const foto=(k,alt)=>FOTOS.has(k)?`<img class="ph" src="fotos/${k}.jpg" alt="${esc(alt)}" loading="lazy">`:`<div class="ph no">Foto a incluir</div>`;
@@ -905,6 +978,7 @@ $("gateForm").addEventListener("submit",async e=>{e.preventDefault();const c=nco
  else{D.auth.n=a.n;save();applyAuth()}}
 if(D.act&&L())openLev(D.act);else showHome();
 applyAuth();
+setTimeout(()=>{paintCloud();sendQ()},2500);
 loadFarms();
 }
 </script>
