@@ -236,7 +236,7 @@ body.guia #guia{display:block}body.guia .back{display:block}
     <button class="btn del" id="clearAll">Apagar todo o histórico do celular</button>
   </div>
   <p class="credit">App desenvolvido por Apoio Pesquisa e Precisão Agronômica</p>
-  <p class="note">O PDF sai só com os levantamentos escolhidos acima (por padrão, os de hoje). Ao gerar o PDF, uma cópia vai para o Google Drive do responsável; depois que o Drive confirma, os levantamentos antigos saem do celular e fica só o último relatório. O PDF traz, para cada talhão, só o que foi encontrado: média por ponto (nos nematoides, o total de reboleiras), valor máximo e em quantos pontos apareceu.</p>
+  <p class="note">O PDF sai só com os levantamentos escolhidos acima (por padrão, os novos, ainda não enviados). Depois que o PDF é enviado (WhatsApp etc.), uma cópia vai para o Google Drive do responsável, onde fica guardada sem prazo. Depois que o Drive confirma, os anteriores saem do celular e fica só o último relatório; o que ainda não subiu nunca é apagado. Os antigos podem ser buscados pelo botão do Drive (com internet). O PDF traz, para cada talhão, só o que foi encontrado: média por ponto (nos nematoides, o total de reboleiras), valor máximo e em quantos pontos apareceu.</p>
 </div>
 
 <!-- ============ TALHÃO ============ -->
@@ -882,8 +882,9 @@ $("pdfBtn").onclick=async()=>{const LV=selLevs();if(!LV.length)return toast(SELM
   const PH={};const ids=[];LV.forEach(l=>(l.ph||[]).forEach(a=>(a||[]).forEach(id=>ids.push(id))));
   if(ids.length)toast("Preparando as fotos…");
   for(const id of ids){try{const r=await idb.get(id);if(r&&r.b){const buf=new Uint8Array(await r.b.arrayBuffer());let bin="";for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));PH[id]={bin,w:r.w,h:r.h,lat:r.lat,lon:r.lon}}}catch(e){}}
-  const blob=buildPdf(PH,LV),nm=pdfName(LV);if(NUVEM_URL)enqueue(blob,nm,LV);
-  markSent(LV);await deliver(blob,nm)};
+  const blob=buildPdf(PH,LV),nm=pdfName(LV);
+  /* só marca como enviado e sobe para o Drive depois que o PDF foi compartilhado (WhatsApp etc.) */
+  if(await deliver(blob,nm)){markSent(LV);if(NUVEM_URL)await enqueue(blob,nm,LV)}else toast("PDF não foi enviado. Nada subiu para o Drive; os talhões continuam como novos.")};
 /* ---------- NUVEM (Google Drive do responsável) ---------- */
 const NUVEM_URL="";
 const NUVEM_TOKEN="J8wuiuEDIulzHsQdWEsqHE9MSGzpBtC8";
@@ -906,11 +907,10 @@ async function sendQ(){if(!NUVEM_URL||sending)return;const q=await getQ();if(!q.
       if(j&&j.ok){const cur=await getQ();await putQ(cur.filter(x=>x.id!==job.id));job.levIds.forEach(id=>{const l=D.levs.find(x=>x.id===id);if(l)l.cloud=today()});save();ok++;await limparCelular(job.levIds)}
       else break}catch(e){break}}
   sending=false;if(ok)toast(ok>1?`${ok} relatórios salvos no Google Drive ✔`:"Relatório salvo no Google Drive ✔");if(document.body.classList.contains("home"))renderHome();paintCloud()}
-/* depois que o Drive confirma, fica no celular só o último relatório, os de hoje e o que ainda não subiu */
-async function limparCelular(ultimos){const q=await getQ(),pend=new Set(q.flatMap(x=>x.levIds));const hoje=today();
-  const fora=D.levs.filter(l=>l.cloud&&!ultimos.includes(l.id)&&!pend.has(l.id)&&(l.info.data||"")!==hoje&&l.id!==D.act);
+/* depois que o Drive confirma, sai do celular; fica só o último relatório e o que ainda não subiu */
+async function limparCelular(ultimos){const q=await getQ(),pend=new Set(q.flatMap(x=>x.levIds));const fora=D.levs.filter(l=>l.cloud&&!ultimos.includes(l.id)&&!pend.has(l.id)&&l.id!==D.act);
   if(!fora.length)return;fora.forEach(delPhotos);const ids=new Set(fora.map(l=>l.id));D.levs=D.levs.filter(l=>!ids.has(l.id));save();
-  toast(`${fora.length} levantamento(s) antigo(s) já salvos no Drive foram tirados do celular.`)}
+  toast(`${fora.length} levantamento(s) já salvos no Drive saíram do celular.`)}
 async function paintCloud(st){const box=$("cloudBox");$("histBtn").hidden=!NUVEM_URL;if(!NUVEM_URL){box.hidden=true;return}box.hidden=false;const q=await getQ();
   box.classList.toggle("wait",!!q.length);
   $("cloudSt").textContent=st==="enviando"?"☁ Enviando para o Google Drive…":q.length?`☁ ${q.length} relatório(s) aguardando internet para ir ao Drive`:"☁ Tudo salvo no Google Drive";
