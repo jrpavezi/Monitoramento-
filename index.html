@@ -886,7 +886,7 @@ $("pdfBtn").onclick=async()=>{const LV=selLevs();if(!LV.length)return toast(SELM
   /* só marca como enviado e sobe para o Drive depois que o PDF foi compartilhado (WhatsApp etc.) */
   if(await deliver(blob,nm)){markSent(LV);if(NUVEM_URL)await enqueue(blob,nm,LV)}else toast("PDF não foi enviado. Nada subiu para o Drive; os talhões continuam como novos.")};
 /* ---------- NUVEM (Google Drive do responsável) ---------- */
-const NUVEM_URL="";
+const NUVEM_URL="https://script.google.com/macros/s/AKfycbyuYeTGbAgKdzBCgRxNCrUy_yp8PeA-UgO4SAYb3vUcduNlF_rwZ7zg8LMhe9A5G8vAJA/exec";
 const NUVEM_TOKEN="J8wuiuEDIulzHsQdWEsqHE9MSGzpBtC8";
 const QKEY="__fila_nuvem__";
 const unid=i=>i.pos?"posição mais alta":i.yn?"% dos pontos":i.tot?"reboleiras (total)":i.pct?"%":(i.un||"").trim().replace(/^\//,"por ")||"por ponto";
